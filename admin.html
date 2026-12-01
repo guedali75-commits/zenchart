@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ZenChart — Administration</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: un registre de caisse clair : ce qui attend, ce qui est encaissé.
+   IDEA: le cahier du commerçant, une ligne par paiement à valider.
+   PICTURE: la file des paiements en attente, avec Valider / Refuser à portée de pouce.
+   COLOUR and TYPE: encre nuit de ZenChart, vert pour valider, rouge pour refuser, or pour l'argent ; IBM Plex Sans.
+   LAYOUT: chiffres clés, paiements en attente, réglages Mobile Money, historique, comptes. */
+:root{color-scheme:dark;--bg:#0a0e16;--bg2:#111827;--line:#232c3c;--ink:#e6e9ef;--mute:#8d97a8;--acc:#2962ff;--gold:#f5b301;--up:#089981;--dn:#f23645}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:20px max(4vw,14px) 60px}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+header h1{font-size:24px;margin:0;flex:1}
+h2{font-size:18px;margin:34px 0 12px}
+.btn{height:42px;padding:0 16px;border-radius:9px;border:1px solid var(--line);background:none;color:var(--ink);font:600 14px "IBM Plex Sans",sans-serif;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;white-space:nowrap}
+.btn:hover{background:var(--bg2)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.ok{background:var(--up);border-color:var(--up);color:#fff}
+.btn.no{color:var(--dn);border-color:color-mix(in srgb,var(--dn) 50%,transparent)}
+.btn:disabled{opacity:.5}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stat{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--bg2)}
+.stat small{color:var(--mute);font-size:13px;display:block}
+.stat b{font-size:28px;font-variant-numeric:tabular-nums}
+.stat.money b{color:var(--gold)}.stat.wait b{color:var(--acc)}
+.tbl{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg2)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{color:var(--mute);font-weight:500;font-size:13px}
+tr:last-child td{border-bottom:0}
+td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.acts{display:flex;gap:6px;justify-content:flex-end}
+.tag{font-size:12px;padding:2px 8px;border-radius:10px;border:1px solid var(--line);white-space:nowrap}
+.tag.approved{color:var(--up);border-color:var(--up)}.tag.rejected{color:var(--dn);border-color:var(--dn)}.tag.pending{color:var(--acc);border-color:var(--acc)}
+.empty{padding:18px;color:var(--mute)}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;align-items:end}
+label{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--mute)}
+input{height:44px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);font:16px "IBM Plex Sans",sans-serif;padding:0 12px}
+.login{max-width:380px;margin:12vh auto;display:flex;flex-direction:column;gap:10px}
+.login h1{font-size:24px;margin:0 0 6px}
+.err{color:var(--dn);min-height:1.2em;margin:0}
+.note{color:var(--mute);font-size:13px;margin:8px 0 0}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;opacity:0;transition:.2s;pointer-events:none}
+.toast.show{opacity:1}
+@media (max-width:640px){
+  .stack thead{display:none}.stack tr{display:grid;padding:8px 0;border-bottom:1px solid var(--line)}.stack td{border:0;padding:4px 12px}
+  .stack td::before{content:attr(data-l);color:var(--mute);font-size:12px;display:block}.acts{justify-content:flex-start}td.num{text-align:left}
+}
+</style>
+</head>
+<body>
+<div class="wrap" id="root"><p class="empty">Chargement…</p></div>
+<div class="toast" id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+{
+/* mêmes valeurs que dans app.html */
+const SUPABASE_URL = 'https://biqgtcejyuufcmmeiqte.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJpcWd0Y2VqeXV1ZmNtbWVpcXRlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU2OTg5NTksImV4cCI6MjExMTI3NDk1OX0.BUddPPb-nifrBJhTkCEomB0jrinRwcdhTHFwP-qnP9c';
+
+const $ = id => document.getElementById(id), root = $('root');
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dt = s => s ? new Date(s).toLocaleString('fr-FR', {day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'}) : '—';
+const OPN = {airtel: 'Airtel Money', orange: 'Orange Money', mpesa: 'M-Pesa', credit: 'Crédit parrainage'};
+let tt = 0; const toast = m => { const t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 2500); };
+let sb = null, timer = null;
+try { sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY); } catch (e) {}
+if (!sb) root.innerHTML = '<p class="empty">Le tableau de bord sera disponible une fois le serveur configuré.</p>';
+
+function loginView(msg){
+  clearInterval(timer);
+  root.innerHTML = `<form class="login" id="lf"><h1>Administration ZenChart</h1>
+    <input id="em" type="email" placeholder="E-mail administrateur" autocomplete="email" required>
+    <input id="pw" type="password" placeholder="Mot de passe" autocomplete="current-password" required>
+    <button class="btn pri" style="justify-content:center">Se connecter</button><p class="err" id="er">${esc(msg || '')}</p>
+    <p class="note">Utilise le compte que tu as créé sur ZenChart avec l’e-mail administrateur.</p></form>`;
+  $('lf').onsubmit = async e => {
+    e.preventDefault();
+    const r = await sb.auth.signInWithPassword({email: $('em').value.trim(), password: $('pw').value});
+    if (r.error) { $('er').textContent = /Invalid login/i.test(r.error.message) ? 'E-mail ou mot de passe incorrect.' : r.error.message; return; }
+    start();
+  };
+}
+async function start(){
+  const s = await sb.auth.getSession(); if (!s.data.session) return loginView();
+  const st = await sb.rpc('my_status');
+  if (st.error || !st.data || !st.data.admin) { await sb.auth.signOut(); return loginView('Ce compte n’est pas administrateur.'); }
+  root.innerHTML = `<header><h1>Administration</h1><a class="btn" href="app.html">Ouvrir l’app</a><button class="btn" id="rf">Actualiser</button><button class="btn" id="lo">Se déconnecter</button></header>
+    <div class="stats" id="stats"></div>
+    <h2>Paiements à valider</h2><p class="note" style="margin:-6px 0 10px">Vérifie dans tes SMS Mobile Money que le montant et la référence correspondent, puis valide : le client reçoit 30 jours de Premium.</p><div class="tbl" id="pend"></div>
+    <h2>Réglages Mobile Money</h2>
+    <form class="form" id="sf">
+      <label>Prix mensuel ($)<input id="s_price" inputmode="numeric"></label>
+      <label>Nom du titulaire affiché<input id="s_mm_name" placeholder="Ex. : Guedali K."></label>
+      <label>Numéro Airtel Money<input id="s_mm_airtel" inputmode="tel" placeholder="Laisser vide si non utilisé"></label>
+      <label>Numéro Orange Money<input id="s_mm_orange" inputmode="tel"></label>
+      <label>Numéro M-Pesa<input id="s_mm_mpesa" inputmode="tel"></label>
+      <button class="btn pri" style="justify-content:center">Enregistrer</button>
+    </form>
+    <h2>Offrir des jours Premium</h2>
+    <form class="form" id="gf"><label>E-mail du compte<input id="g_em" type="email" required></label><label>Nombre de jours<input id="g_d" inputmode="numeric" value="30" required></label><button class="btn" style="justify-content:center">Offrir</button></form>
+    <h2>Derniers paiements</h2><div class="tbl" id="hist"></div>
+    <h2>Derniers comptes</h2><div class="tbl" id="users"></div>`;
+  $('rf').onclick = load; $('lo').onclick = async () => { await sb.auth.signOut(); loginView(); };
+  $('sf').onsubmit = async e => {
+    e.preventDefault();
+    for (const k of ['price','mm_name','mm_airtel','mm_orange','mm_mpesa']) {
+      const v = $('s_' + k).value.trim(); if (k === 'price' && !/^\d+$/.test(v)) { toast('Le prix doit être un nombre entier'); return; }
+      const r = await sb.from('settings').update({value: v}).eq('key', k); if (r.error) { toast(r.error.message); return; }
+    }
+    toast('Réglages enregistrés');
+  };
+  $('gf').onsubmit = async e => {
+    e.preventDefault(); const r = await sb.rpc('grant_days', {target_email: $('g_em').value.trim(), days: +$('g_d').value || 0});
+    toast(r.error ? r.error.message : 'Jours offerts'); if (!r.error) load();
+  };
+  root.addEventListener('click', async e => {
+    const b = e.target.closest('[data-ok],[data-no]'); if (!b) return;
+    b.disabled = true;
+    const r = b.dataset.ok ? await sb.rpc('approve_payment', {pid: +b.dataset.ok}) : await sb.rpc('reject_payment', {pid: +b.dataset.no});
+    toast(r.error ? r.error.message : b.dataset.ok ? 'Paiement validé : 30 jours de Premium activés' : 'Paiement refusé'); load();
+  });
+  const set = await sb.from('settings').select('key,value');
+  if (!set.error) for (const s of set.data) { const el = $('s_' + s.key); if (el) el.value = s.value; }
+  load(); clearInterval(timer); timer = setInterval(load, 30000);
+}
+const row = (cells) => `<tr>${cells.map(([l, v, c]) => `<td data-l="${l}"${c ? ` class="${c}"` : ''}>${v}</td>`).join('')}</tr>`;
+async function load(){
+  const [st, pend, hist, users] = await Promise.all([
+    sb.rpc('admin_stats'),
+    sb.from('payments').select('id,amount,credit_used,operator,phone,tx_ref,created_at,profiles(email)').eq('status', 'pending').order('created_at'),
+    sb.from('payments').select('id,amount,operator,tx_ref,status,reviewed_at,created_at,profiles(email)').neq('status', 'pending').order('created_at', {ascending: false}).limit(50),
+    sb.from('profiles').select('email,created_at,trial_end,premium_until,credit').order('created_at', {ascending: false}).limit(50)]);
+  if (st.data) {
+    const s = st.data;
+    $('stats').innerHTML = [['Comptes', s.users], ['Nouveaux (7 j)', s.new_7d], ['En essai', s.trial], ['Premium actifs', s.premium], ['À valider', s.pending, 'wait'], ['Encaissé ce mois', s.month + ' $', 'money'], ['Encaissé au total', s.total + ' $', 'money']]
+      .map(([l, v, c]) => `<div class="stat ${c || ''}"><small>${l}</small><b>${esc(v)}</b></div>`).join('');
+  }
+  const P = pend.data || [];
+  $('pend').innerHTML = P.length ? `<table class="stack"><thead><tr><th>Date</th><th>Compte</th><th>Opérateur</th><th>Numéro</th><th>Référence</th><th>Montant</th><th></th></tr></thead><tbody>${P.map(p => row([
+    ['Date', dt(p.created_at)], ['Compte', esc(p.profiles && p.profiles.email)], ['Opérateur', esc(OPN[p.operator] || p.operator)], ['Numéro', esc(p.phone)], ['Référence', `<b>${esc(p.tx_ref)}</b>`],
+    ['Montant', `${esc(p.amount)} $${p.credit_used ? ` <small>(−${esc(p.credit_used)} $ crédit)</small>` : ''}`, 'num'],
+    ['', `<div class="acts"><button class="btn ok" data-ok="${p.id}">Valider</button><button class="btn no" data-no="${p.id}">Refuser</button></div>`]])).join('')}</tbody></table>` : '<p class="empty">Aucun paiement en attente.</p>';
+  const H = hist.data || [];
+  $('hist').innerHTML = H.length ? `<table class="stack"><thead><tr><th>Date</th><th>Compte</th><th>Opérateur</th><th>Référence</th><th>Montant</th><th>Statut</th></tr></thead><tbody>${H.map(p => row([
+    ['Date', dt(p.reviewed_at || p.created_at)], ['Compte', esc(p.profiles && p.profiles.email)], ['Opérateur', esc(OPN[p.operator] || p.operator)], ['Référence', esc(p.tx_ref)], ['Montant', esc(p.amount) + ' $', 'num'],
+    ['Statut', `<span class="tag ${p.status}">${p.status === 'approved' ? 'Validé' : 'Refusé'}</span>`]])).join('')}</tbody></table>` : '<p class="empty">Aucun paiement traité pour l’instant.</p>';
+  const U = users.data || [], now = new Date();
+  $('users').innerHTML = U.length ? `<table class="stack"><thead><tr><th>Compte</th><th>Inscription</th><th>Statut</th><th>Crédit</th></tr></thead><tbody>${U.map(u => row([
+    ['Compte', esc(u.email)], ['Inscription', dt(u.created_at)],
+    ['Statut', u.premium_until && new Date(u.premium_until) > now ? `<span class="tag approved">Premium → ${new Date(u.premium_until).toLocaleDateString('fr-FR')}</span>` : new Date(u.trial_end) > now ? '<span class="tag pending">Essai</span>' : '<span class="tag">Gratuit</span>'],
+    ['Crédit', esc(u.credit) + ' $', 'num']])).join('')}</tbody></table>` : '<p class="empty">Aucun compte pour l’instant.</p>';
+}
+if (sb) start();
+}
+</script>
+</body>
+</html>

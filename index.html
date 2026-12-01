@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ZenChart — Analyse de marché</title>
+<meta name="description" content="Graphiques en direct, outils de dessin, replay et multi-graphiques pour l'or, le Forex, les indices US et les synthétiques Deriv. 100 % gratuit, sans inscription.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: direct, fraternel, concret ; on parle à un trader qui apprend et qui compte chaque dollar.
+   IDEA: l'écran de trading lui-même, posé comme une affiche : le graphique annoté est la promesse.
+   PICTURE: un grand graphique XAUUSD annoté (zone, session, PDH, position Buy) dans un cadre d'appli.
+   COLOUR and TYPE: encre nuit, vert/rouge des bougies, bleu outil, or pour l'action ; IBM Plex Sans.
+   LAYOUT: titre puis grand graphique pleine largeur, bénéfices, étapes, prix, parrainage, questions. */
+:root{color-scheme:dark;--bg:#0a0e16;--bg2:#0f1521;--panel:#141b29;--line:#222b3b;--ink:#e6e9ef;--mute:#8d97a8;--acc:#2962ff;--gold:#f5b301;--up:#089981;--dn:#f23645}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+a{color:inherit}
+.wrap{max-width:1200px;margin:0 auto;padding:0 max(5vw,18px)}
+.band{padding:clamp(56px,8vw,104px) 0}
+h1,h2,h3{line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(36px,5.6vw,60px);font-weight:700;letter-spacing:-.02em}
+h2{font-size:clamp(30px,4vw,44px);font-weight:700;letter-spacing:-.015em}
+h3{font-size:19px;font-weight:600}
+p{margin:0}
+.lead{font-size:clamp(17px,1.6vw,20px);color:var(--mute);max-width:640px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:0 24px;border-radius:12px;font-weight:700;text-decoration:none;font-size:17px;white-space:nowrap}
+.btn.gold{background:var(--gold);color:#1a1300}
+.btn.gold:hover{filter:brightness(1.07)}
+.btn.ghost{border:1px solid var(--line);color:var(--ink)}
+.btn.ghost:hover{background:var(--panel)}
+a:focus-visible,summary:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+/* nav */
+nav{position:sticky;top:0;z-index:10;background:rgba(10,14,22,.86);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;gap:22px;height:64px}
+.logo{display:flex;align-items:center;gap:9px;font-weight:700;font-size:19px;text-decoration:none}
+.logo svg{width:30px;height:30px}
+.links{display:flex;gap:22px;margin-left:auto;font-size:15px;color:var(--mute)}
+.links a{text-decoration:none}.links a:hover{color:var(--ink)}
+nav .btn{min-height:42px;padding:0 16px;font-size:15px}
+/* hero */
+.hero{padding:clamp(40px,7vw,84px) 0 0;background:radial-gradient(1100px 520px at 70% 0%,rgba(41,98,255,.20),transparent 70%)}
+.hero h1 span{color:var(--gold)}
+.heroTop{position:relative;min-height:clamp(480px,46vw,600px);display:flex;align-items:center}
+.heroText{position:relative;z-index:1;max-width:600px}
+.scene{position:absolute;top:-30px;right:-6vw;width:min(64vw,860px);height:calc(100% + 40px);z-index:0;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 34%);mask-image:linear-gradient(90deg,transparent 0,#000 34%)}
+.scene svg{width:100%;height:100%;display:block}
+.hero .lead{margin-top:18px}
+.ctas{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}
+.fine{margin-top:16px;font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;gap:6px 18px}
+.fine span::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--up);margin-right:8px;vertical-align:middle}
+.screen{margin-top:clamp(36px,5vw,56px);border:1px solid var(--line);border-radius:16px 16px 0 0;border-bottom:0;background:var(--bg2);box-shadow:0 -10px 60px rgba(41,98,255,.12);overflow:hidden}
+.bar{display:flex;align-items:center;gap:10px;height:44px;padding:0 14px;border-bottom:1px solid var(--line);font-size:14px;color:var(--mute);overflow:hidden;white-space:nowrap}
+.bar b{color:var(--ink);font-size:15px}
+.bar .tf{padding:3px 8px;border-radius:6px}.bar .tf.on{color:var(--acc);background:rgba(41,98,255,.15)}
+.bar .px{margin-left:auto;color:var(--ink);font-weight:600}.bar .px i{font-style:normal;color:var(--up);font-weight:500;margin-left:6px}
+.fig{position:relative;height:clamp(300px,42vw,500px)}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.cap{font-size:13px;color:var(--mute);padding:10px 0 0}
+/* marchés */
+.mk{border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--bg2)}
+.mk .wrap{display:flex;gap:10px;align-items:center;overflow-x:auto;padding-top:16px;padding-bottom:16px;scrollbar-width:none}
+.mk .wrap::-webkit-scrollbar{display:none}
+.mk b{flex:none;font-size:14px;color:var(--mute);font-weight:500;white-space:nowrap;margin-right:6px}
+.chip{flex:none;padding:7px 14px;border:1px solid var(--line);border-radius:20px;font-size:14px;white-space:nowrap}
+/* bénéfices */
+.head{display:flex;flex-direction:column;gap:14px;margin-bottom:clamp(32px,4vw,52px)}
+.gains{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(28px,4vw,48px) clamp(24px,3vw,40px)}
+.gain svg{width:44px;height:44px;margin-bottom:16px}
+.gain p{color:var(--mute);margin-top:8px;font-size:16px}
+/* étapes */
+.steps{background:var(--bg2);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.stepl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;counter-reset:s}
+.step{position:relative;padding-top:66px}
+.step::before{counter-increment:s;content:counter(s);position:absolute;top:0;left:0;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:20px;background:var(--panel);border:1px solid var(--line);color:var(--gold)}
+.step p{color:var(--mute);margin-top:8px;font-size:16px}
+/* prix */
+.plans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;max-width:920px}
+.plan{border:1px solid var(--line);border-radius:18px;padding:30px;background:var(--bg2);display:flex;flex-direction:column;gap:16px}
+.plan.pro{border-color:var(--gold);background:linear-gradient(180deg,rgba(245,179,1,.08),var(--bg2) 40%)}
+.plan .tag{font-size:13px;font-weight:600;color:var(--gold)}
+.price{font-size:52px;font-weight:700;line-height:1}.price small{font-size:17px;font-weight:500;color:var(--mute);margin-left:6px}
+.plan ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;font-size:16px}
+.plan li{padding-left:28px;position:relative}
+.plan li::before{content:'';position:absolute;left:5px;top:7px;width:11px;height:6px;border:2px solid var(--up);border-top:0;border-right:0;transform:rotate(-45deg)}
+.plan li.no{color:var(--mute)}.plan li.no::before{border:0;width:10px;height:2px;background:var(--mute);transform:none;top:12px}
+.plan .btn{margin-top:auto}
+.pay{margin-top:18px;font-size:15px;color:var(--mute)}
+/* parrainage */
+.ref{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(28px,5vw,64px);align-items:center}
+.ladder{display:flex;flex-direction:column;gap:12px}
+.rung{display:flex;align-items:center;gap:16px;padding:16px 20px;border:1px solid var(--line);border-radius:14px;background:var(--bg2)}
+.rung .ppl{display:flex}
+.rung .ppl i{width:30px;height:30px;border-radius:50%;background:var(--acc);border:2px solid var(--bg2);margin-left:-8px;display:block}
+.rung .ppl i:first-child{margin-left:0}
+.rung .ppl i.off{background:var(--panel)}
+.rung span{flex:1;color:var(--mute);font-size:15px}
+.rung b{font-size:22px;white-space:nowrap}
+.rung.free{border-color:var(--gold)}.rung.free b{color:var(--gold)}
+/* faq */
+.faq{max-width:820px}
+details{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;list-style:none;padding:20px 40px 20px 0;font-weight:600;font-size:18px;position:relative}
+summary::-webkit-details-marker{display:none}
+summary::after{content:'+';position:absolute;right:6px;top:16px;font-size:26px;font-weight:400;color:var(--mute)}
+details[open] summary::after{content:'–'}
+details p{color:var(--mute);padding:0 0 20px;font-size:16px;max-width:680px}
+/* fin */
+.last{text-align:center;background:radial-gradient(800px 360px at 50% 100%,rgba(245,179,1,.12),transparent 70%)}
+.last .lead{margin:16px auto 0}
+.last .ctas{justify-content:center}
+footer{border-top:1px solid var(--line);padding:32px 0 44px;font-size:14px;color:var(--mute)}
+footer .wrap{display:flex;flex-direction:column;gap:12px}
+footer .row{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+@media (max-width:860px){
+  .heroTop{flex-direction:column;align-items:stretch;min-height:0}
+  .scene{position:relative;top:0;right:0;width:100%;height:clamp(260px,62vw,420px);order:2;margin-top:18px;-webkit-mask-image:none;mask-image:none}
+  .links{display:none}
+  nav .btn{margin-left:auto}
+  .gains{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ref{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:600px){
+  body{font-size:16px}
+  .gains,.stepl,.plans{grid-template-columns:minmax(0,1fr)}
+  .ctas .btn{width:100%}
+  .bar .hide{display:none}
+  .plan{padding:24px}
+}
+@media (prefers-reduced-motion:no-preference){
+  .screen{animation:rise .9s cubic-bezier(.2,.7,.2,1) both}
+  @keyframes rise{from{transform:translateY(28px);opacity:0}to{transform:none;opacity:1}}
+}
+</style>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0d1117">
+<link rel="apple-touch-icon" href="icon-192.png">
+</head>
+<body>
+<nav>
+  <div class="wrap">
+    <a class="logo" href="#"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#2962ff"/><path d="M8 21l5-6 4 3 7-9" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="24" cy="9" r="2.4" fill="#f5b301"/></svg><span class="brandName">ZenChart</span></a>
+    <div class="links"><a href="#gains">Fonctionnalités</a><a href="#questions">Questions</a></div>
+    <a class="btn gold" href="app.html">Ouvrir l’app</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="heroTop">
+    <div class="scene" aria-hidden="true">
+      <svg id="zen" viewBox="0 0 800 600" preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <radialGradient id="zGlow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#f5b301" stop-opacity=".30"/><stop offset=".55" stop-color="#f5b301" stop-opacity=".08"/><stop offset="1" stop-color="#f5b301" stop-opacity="0"/></radialGradient>
+          <linearGradient id="zRim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd76a"/><stop offset="1" stop-color="#f5b301" stop-opacity=".2"/></linearGradient>
+          <linearGradient id="zBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2436"/><stop offset="1" stop-color="#0c111b"/></linearGradient>
+          <linearGradient id="zFloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f5b301" stop-opacity=".18"/><stop offset="1" stop-color="#f5b301" stop-opacity="0"/></linearGradient>
+          <clipPath id="zTopSand"><rect x="630" y="405" width="60" height="41"><animate attributeName="y" values="405;446;405" keyTimes="0;.96;1" dur="14s" repeatCount="indefinite"/><animate attributeName="height" values="41;0;41" keyTimes="0;.96;1" dur="14s" repeatCount="indefinite"/></rect></clipPath>
+          <clipPath id="zBotSand"><rect x="630" y="512" width="60" height="0"><animate attributeName="y" values="512;478;512" keyTimes="0;.96;1" dur="14s" repeatCount="indefinite"/><animate attributeName="height" values="0;34;0" keyTimes="0;.96;1" dur="14s" repeatCount="indefinite"/></rect></clipPath>
+          <marker id="zArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#f5b301"/></marker>
+        </defs>
+        <!-- graphique derrière le moine -->
+        <g id="zChart" opacity=".7">
+          <g stroke="#1a2232" stroke-width="1"><line x1="0" x2="800" y1="140" y2="140"/><line x1="0" x2="800" y1="240" y2="240"/><line x1="0" x2="800" y1="340" y2="340"/><line x1="0" x2="800" y1="440" y2="440"/></g>
+          <rect x="560" y="118" width="232" height="54" rx="4" fill="rgba(41,98,255,.20)" stroke="#2962ff" stroke-width="1.6"/>
+          <text x="776" y="110" fill="#7aa0ff" font-size="15" text-anchor="end" font-family="IBM Plex Sans, sans-serif">Zone</text>
+          <g id="zCandles"></g>
+          <path id="zPath" d="" fill="none" stroke="#f5b301" stroke-width="2" stroke-dasharray="6 6" marker-end="url(#zArrow)"/>
+          <circle r="6" fill="#f5b301"><animateMotion id="zMove" dur="5s" repeatCount="indefinite" path="M0 0"/></circle>
+        </g>
+        <!-- halo et sol -->
+        <circle cx="470" cy="330" r="230" fill="url(#zGlow)"/>
+        <circle cx="470" cy="300" r="66" fill="none" stroke="#f5b301" stroke-opacity=".28" stroke-width="1.5"/>
+        <ellipse cx="490" cy="548" rx="260" ry="26" fill="url(#zFloor)"/>
+        <!-- moine en méditation -->
+        <g stroke="url(#zRim)" stroke-width="2" stroke-linejoin="round">
+          <path d="M330 525C350 490 420 488 470 500C520 488 590 490 610 525C600 550 340 550 330 525Z" fill="url(#zBody)"/>
+          <path d="M405 375C420 350 520 350 535 375L560 470C565 495 555 515 540 520L400 520C385 515 375 495 380 470Z" fill="url(#zBody)"/>
+          <rect x="458" y="328" width="24" height="22" rx="6" fill="#1b2436" stroke="none"/>
+          <circle cx="470" cy="300" r="36" fill="#1d273a"/>
+        </g>
+        <path d="M410 378C450 410 500 440 548 470L556 490C505 463 448 432 402 398Z" fill="#26324a" opacity=".9"/>
+        <g fill="none" stroke="#f5b301" stroke-opacity=".55" stroke-width="2" stroke-linecap="round"><path d="M414 388C392 428 398 468 438 482"/><path d="M526 388C548 428 542 468 502 482"/></g>
+        <circle cx="433" cy="302" r="6" fill="#1d273a" stroke="#f5b301" stroke-opacity=".5"/><circle cx="507" cy="302" r="6" fill="#1d273a" stroke="#f5b301" stroke-opacity=".5"/>
+        <ellipse cx="470" cy="480" rx="36" ry="14" fill="#2a3650" stroke="#f5b301" stroke-opacity=".5"/>
+        <g fill="none" stroke="#ffd76a" stroke-width="2" stroke-linecap="round" opacity=".9"><path d="M452 300q8 6 15 0"/><path d="M474 300q8 6 15 0"/><path d="M463 316q7 4 14 0" opacity=".7"/></g>
+        <!-- sablier : le temps qui s'écoule -->
+        <g>
+          <rect x="618" y="384" width="84" height="9" rx="4" fill="#2a3650" stroke="#f5b301" stroke-opacity=".6"/>
+          <rect x="618" y="512" width="84" height="9" rx="4" fill="#2a3650" stroke="#f5b301" stroke-opacity=".6"/>
+          <g stroke="#3a4760" stroke-width="4" stroke-linecap="round"><line x1="626" y1="393" x2="626" y2="512"/><line x1="694" y1="393" x2="694" y2="512"/></g>
+          <path d="M632 393C632 430 655 444 657 452C655 460 632 474 632 512L688 512C688 474 665 460 663 452C665 444 688 430 688 393Z" fill="rgba(255,255,255,.05)" stroke="rgba(230,233,239,.45)" stroke-width="1.5"/>
+          <path d="M638 405L682 405C682 425 664 440 660 446C656 440 638 425 638 405Z" fill="#f5b301" clip-path="url(#zTopSand)"/>
+          <path d="M636 512Q660 468 684 512Z" fill="#f5b301" clip-path="url(#zBotSand)"/>
+          <line x1="660" y1="446" x2="660" y2="510" stroke="#ffd76a" stroke-width="2" stroke-dasharray="3 5"><animate attributeName="stroke-dashoffset" values="0;-16" dur=".6s" repeatCount="indefinite"/></line>
+        </g>
+      </svg>
+    </div>
+    <div class="heroText">
+    <h1>Analyse les marchés comme un pro. <span>Même depuis ton téléphone.</span></h1>
+    <p class="lead">Graphiques en direct, outils de dessin, replay et plusieurs graphiques à l’écran pour l’or, le Forex, les indices américains et les synthétiques Deriv.</p>
+    <div class="ctas"><a class="btn gold" href="app.html">Ouvrir ZenChart gratuitement</a><a class="btn ghost" href="#gains">Voir les fonctionnalités</a></div>
+    <div class="fine"><span>100 % gratuit</span><span>Sans inscription</span><span>Sans carte bancaire</span><span>Sur téléphone et ordinateur</span></div>
+    </div>
+    </div>
+    <div class="screen" aria-label="Aperçu de l'application">
+      <div class="bar"><b>XAUUSD</b><span class="tf hide">M5</span><span class="tf on">M15</span><span class="tf">H1</span><span class="tf">H4</span><span class="tf hide">D1</span><span class="px" id="heroPx">—<i>+0,42 %</i></span></div>
+      <div class="fig"><svg id="hero" role="img" aria-label="Graphique de l'or en M15 avec une zone de demande, la session asiatique, le plus haut de la veille et une position d'achat"></svg></div>
+    </div>
+  </div>
+</header>
+<div class="wrap"><p class="cap">Aperçu de l’application, avec des données d’illustration.</p></div>
+
+<section class="mk" aria-label="Marchés disponibles">
+  <div class="wrap"><b>Marchés inclus</b><span class="chip">Or (XAUUSD)</span><span class="chip">EUR/USD</span><span class="chip">GBP/USD</span><span class="chip">USD/JPY</span><span class="chip">US 500</span><span class="chip">US Tech 100</span><span class="chip">Wall Street 30</span><span class="chip">Volatility 75</span><span class="chip">Volatility 25 (1s)</span><span class="chip">Boom 1000</span><span class="chip">Crash 1000</span><span class="chip">Jump 50</span><span class="chip">Step Index</span><span class="chip">BTC/USD</span><span class="chip">Argent (XAGUSD)</span></div>
+</section>
+
+<section class="band" id="gains">
+  <div class="wrap">
+    <div class="head"><h2>Ce que tu gagnes avec ZenChart</h2><p class="lead">Un seul outil, simple et rapide, avec tout ce qu’il faut pour préparer tes trades.</p></div>
+    <div class="gains" id="gainList"></div>
+  </div>
+</section>
+
+<section class="band steps">
+  <div class="wrap">
+    <div class="head"><h2>Commencer prend une minute</h2></div>
+    <div class="stepl">
+      <div class="step"><h3>Ouvre l’application</h3><p>Rien à installer : ZenChart s’ouvre dans ton navigateur, sur téléphone comme sur ordinateur.</p></div>
+      <div class="step"><h3>Choisis ton marché</h3><p>Or, Forex, indices américains, crypto ou synthétiques Deriv : tout est en direct.</p></div>
+      <div class="step"><h3>Analyse sans limite</h3><p>Replay, 4 graphiques, niveaux automatiques, couleurs : tout est débloqué, gratuitement et pour tout le monde.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="questions">
+  <div class="wrap"><div class="faq">
+    <div class="head"><h2>Questions fréquentes</h2></div>
+    <details><summary>Est-ce que je trade sur ZenChart ?</summary><p>Non. ZenChart sert à analyser : tu prépares ton plan sur le graphique, puis tu passes tes ordres chez ton broker habituel.</p></details>
+    <details><summary>D’où viennent les prix ?</summary><p>Les prix en direct viennent de Deriv : Forex, or, indices américains, crypto et indices synthétiques (Volatility, Boom, Crash, Jump, Step).</p></details>
+    <details><summary>C’est vraiment gratuit ?</summary><p>Oui. Tous les marchés, tous les outils, le replay, les graphiques multiples et les niveaux automatiques sont gratuits, sans inscription.</p></details>
+        <details><summary>Est-ce que ça marche avec une petite connexion ?</summary><p>Oui. L’application est légère et a été pensée d’abord pour le téléphone.</p></details>
+    <details><summary>ZenChart donne-t-il des signaux ?</summary><p>Non. C’est un outil d’analyse. Les décisions de trading restent les tiennes.</p></details>
+  </div></div>
+</section>
+
+<section class="band last">
+  <div class="wrap">
+    <h2>Ton prochain trade mérite une vraie analyse</h2>
+    <p class="lead">Ouvre ZenChart, choisis ton marché et commence à tracer. C’est gratuit.</p>
+    <div class="ctas"><a class="btn gold" href="app.html">Essayer gratuitement</a></div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="row"><span>© <span id="yr">2026</span> <span class="brandName">ZenChart</span></span><span><a href="#questions">Questions</a> · <a href="app.html">Application</a></span></div>
+    <p>Avertissement : le trading de produits à effet de levier comporte un risque élevé de perte en capital. ZenChart est un outil d’analyse et ne fournit pas de conseil en investissement.</p>
+  </div>
+</footer>
+
+<script>
+{
+const SITE_NAME = 'ZenChart';
+document.querySelectorAll('.brandName').forEach(e => { e.textContent = SITE_NAME; });
+document.getElementById('yr').textContent = new Date().getFullYear();
+try { const r = new URLSearchParams(location.search).get('ref'); if (r) localStorage.setItem('zc:ref', JSON.stringify(r.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12))); } catch (e) {}
+
+const ic = p => `<svg viewBox="0 0 44 44" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="44" height="44" rx="12" fill="#141b29"/>${p}</svg>`;
+const GAINS = [
+  ['L’analyse auto, sans repaint', 'BOS, CHoCH, IDM, Strong / No Strong, zones d’origine des grands mouvements, Fibonacci OTE et une idée d’entrée figée, suivie jusqu’au résultat.', ic('<path d="M11 31l11-11M24 10l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5z" stroke="#2962ff" stroke-width="2.4"/>')],
+  ['La liquidité repérée pour toi', 'Sommets et creux égaux, plus haut et plus bas d’hier et de la semaine, session asiatique : tu vois où sont les stops et quand ils sont balayés.', ic('<path d="M10 15h24" stroke="#e91e63" stroke-width="2.4" stroke-dasharray="2 3"/><path d="M10 29h24" stroke="#e91e63" stroke-width="2.4" stroke-dasharray="2 3"/><text x="18" y="26" font-size="11" fill="#e91e63" font-weight="700">$</text>')],
+  ['Scanner, résultats et alertes', 'Tous les marchés passés en revue en un clic, l’historique honnête des signaux, et une alerte quand un trade se déclenche ou touche son objectif.', ic('<circle cx="20" cy="20" r="8" stroke="#00897b" stroke-width="2.6"/><path d="M26 26l7 7" stroke="#00897b" stroke-width="2.6"/>')],
+  ['Tous tes marchés au même endroit', 'L’or, le Forex, les indices US, la crypto et tous les synthétiques Deriv, avec les prix en direct.', ic('<path d="M12 30V20M18 30V14M24 30V22M30 30V12" stroke="#f5b301" stroke-width="3"/>')],
+  ['Les outils que tu utilises vraiment', 'Tendances, lignes coudées, zones, Fibonacci, positions Buy / Sell avec R:R, texte, mesure.', ic('<path d="M11 31l8-10 5 5 9-12" stroke="#2962ff" stroke-width="2.6"/><circle cx="11" cy="31" r="2.5" fill="#2962ff"/><circle cx="33" cy="14" r="2.5" fill="#2962ff"/>')],
+  ['Le replay pour t’entraîner', 'Rejoue le marché bougie par bougie et teste tes idées sans risquer ton argent.', ic('<path d="M13 13v18M31 13l-13 9 13 9z" stroke="#f23645" stroke-width="2.6"/>')],
+  ['Ton analyse top-down sur un écran', 'Jusqu’à 4 graphiques synchronisés : D1, H4, H1 et M15 côte à côte.', ic('<rect x="11" y="11" width="22" height="22" rx="3" stroke="#00bcd4" stroke-width="2.4"/><path d="M22 11v22M11 22h22" stroke="#00bcd4" stroke-width="2.4"/>')],
+  ['Les niveaux clés tracés tout seuls', 'Plus haut et plus bas de la veille et de la semaine, sessions Asie, Londres et New York.', ic('<path d="M10 16h24" stroke="#f5b301" stroke-width="2.4"/><path d="M10 28h24" stroke="#e040fb" stroke-width="2.4" stroke-dasharray="4 3"/><rect x="15" y="19" width="10" height="6" rx="1.5" fill="#7e57c2" opacity=".7"/>')],
+  ['Pensé pour ton téléphone', 'Rapide même avec une petite connexion, utilisable au doigt, et installable comme une vraie application.', ic('<rect x="15" y="9" width="14" height="26" rx="3" stroke="#089981" stroke-width="2.4"/><path d="M20 30h4" stroke="#089981" stroke-width="2.4"/>')]
+];
+document.getElementById('gainList').innerHTML = GAINS.map(([t, d, i]) => `<div class="gain">${i}<h3>${t}</h3><p>${d}</p></div>`).join('');
+
+/* graphique d'illustration */
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const bars = []; let p = 3812;
+const shape = i => i < 18 ? -1.4 : i < 32 ? 0.2 : i < 44 ? -1.2 : i < 52 ? 0.4 : 2.1;
+for (let i = 0; i < 70; i++) {
+  const o = p, c = o + shape(i) * 3 + (rnd() - .5) * 9;
+  bars.push({o, c, h: Math.max(o, c) + rnd() * 5, l: Math.min(o, c) - rnd() * 5}); p = c;
+}
+/* scène zen : bougies qui montent vers la zone */
+{
+  let sd = 3; const r2 = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  const g = document.getElementById('zCandles'); let y = 470, out = '';
+  const N = 40, x0 = 24, dx = 14.5;
+  for (let i = 0; i < N; i++) {
+    const trend = i < 10 ? -2.5 : i < 16 ? 3 : i < 28 ? -5.5 : i < 33 ? 3.5 : -6;
+    const o = y, c = Math.max(205, Math.min(500, o + trend + (r2() - .5) * 16));
+    const hi = Math.min(o, c) - r2() * 9, lo = Math.max(o, c) + r2() * 9, up = c < o, x = x0 + i * dx, col = up ? '#089981' : '#f23645';
+    out += `<line x1="${x}" x2="${x}" y1="${hi.toFixed(1)}" y2="${lo.toFixed(1)}" stroke="${col}"/><rect x="${x - 4.5}" y="${Math.min(o, c).toFixed(1)}" width="9" height="${Math.max(2, Math.abs(c - o)).toFixed(1)}" fill="${col}" rx="1"/>`;
+    y = c;
+  }
+  g.innerHTML = out;
+  const lx = x0 + (N - 1) * dx + 6, d = `M${lx} ${y.toFixed(1)} C${lx + 40} ${(y - 30).toFixed(1)} ${lx + 30} 205 ${lx + 70} 178`;
+  document.getElementById('zPath').setAttribute('d', d);
+  const mv = document.getElementById('zMove');
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) { document.getElementById('zen').pauseAnimations(); mv.parentNode.remove(); }
+  else mv.setAttribute('path', d);
+}
+const svg = document.getElementById('hero');
+function drawHero(){
+  const W = svg.clientWidth, H = svg.clientHeight; if (!W || !H) return;
+  const ax = W < 520 ? 52 : 70, pw = W - ax, n = W < 520 ? 44 : 70, B = bars.slice(70 - n);
+  let lo = Math.min(...B.map(b => b.l)), hi = Math.max(...B.map(b => b.h)); const pad = (hi - lo) * .12; lo -= pad * 1.6; hi += pad * 3.2;
+  const bw = pw / (n + 8), X = i => (i + .5) * bw, Y = v => (hi - v) / (hi - lo) * H;
+  const f = v => v.toFixed(2).replace('.', ',');
+  let s = '';
+  for (let k = 1; k < 6; k++) { const y = H * k / 6; s += `<line x1="0" x2="${pw}" y1="${y}" y2="${y}" stroke="#151c29"/>`; s += `<text x="${pw + 8}" y="${y + 4}" fill="#5f6b7d" font-size="11">${f(hi - (hi - lo) * k / 6)}</text>`; }
+  // session Asie
+  const a0 = Math.round(n * .14), a1 = Math.round(n * .36), sl = B.slice(a0, a1);
+  const sh = Math.max(...sl.map(b => b.h)), sL = Math.min(...sl.map(b => b.l));
+  s += `<rect x="${X(a0) - bw / 2}" y="${Y(sh)}" width="${(a1 - a0) * bw}" height="${Y(sL) - Y(sh)}" fill="rgba(126,87,194,.12)" stroke="rgba(126,87,194,.7)" stroke-dasharray="3 3"/><text x="${X(a0) - bw / 2 + 4}" y="${Y(sh) - 6}" fill="#9c7ae0" font-size="12">Asie</text>`;
+  // zone de demande
+  const zi = B.reduce((m, b, i) => b.l < B[m].l ? i : m, 0), zt = Math.max(B[zi].o, B[zi].c) + 2, zb = B[zi].l;
+  s += `<rect x="${X(zi) - bw / 2}" y="${Y(zt)}" width="${pw - X(zi) + bw / 2}" height="${Y(zb) - Y(zt)}" fill="rgba(41,98,255,.18)" stroke="#2962ff" stroke-width="1.5"/><text x="${X(zi) + 6}" y="${Y(zb) + 16}" fill="#7aa0ff" font-size="12">Zone de demande</text>`;
+  // PDH
+  const pdh = Math.max(...B.slice(0, Math.round(n * .5)).map(b => b.h));
+  s += `<line x1="0" x2="${pw}" y1="${Y(pdh)}" y2="${Y(pdh)}" stroke="#f5b301" stroke-width="1.3"/><text x="8" y="${Y(pdh) - 6}" fill="#f5b301" font-size="12">PDH</text>`;
+  // bougies
+  B.forEach((b, i) => { const up = b.c >= b.o, cl = up ? '#089981' : '#f23645', x = X(i), w = Math.max(2, bw * .66);
+    s += `<line x1="${x}" x2="${x}" y1="${Y(b.h)}" y2="${Y(b.l)}" stroke="${cl}"/><rect x="${x - w / 2}" y="${Y(Math.max(b.o, b.c))}" width="${w}" height="${Math.max(1.5, Math.abs(Y(b.o) - Y(b.c)))}" fill="${cl}" rx="1"/>`; });
+  // tendance coudée
+  const pts = [[Math.round(n * .05), 'h'], [Math.round(n * .3), 'l'], [Math.round(n * .5), 'h'], [zi, 'l']].map(([i, k]) => [X(i), Y(B[i][k])]);
+  s += `<polyline points="${pts.map(q => q.join(',')).join(' ')}" fill="none" stroke="#e6e9ef" stroke-opacity=".55" stroke-width="1.6"/>`;
+  // position Buy
+  const e = B[n - 1].c, x0 = X(n - 1) + bw, x1 = Math.min(pw - 4, x0 + Math.max(90, bw * 9)), tp = e + (hi - e) * .5, slv = e - (tp - e) / 2;
+  s += `<rect x="${x0}" y="${Y(tp)}" width="${x1 - x0}" height="${Y(e) - Y(tp)}" fill="rgba(8,153,129,.38)"/><rect x="${x0}" y="${Y(e)}" width="${x1 - x0}" height="${Y(slv) - Y(e)}" fill="rgba(242,54,69,.38)"/>`;
+  const cx = (x0 + x1) / 2, tag = (y, t, c) => `<rect x="${cx - 46}" y="${y - 11}" width="92" height="22" rx="5" fill="${c}"/><text x="${cx}" y="${y + 4}" fill="#fff" font-size="12" text-anchor="middle">${t}</text>`;
+  s += tag(Y(tp) - 15, 'Objectif', '#089981') + tag((Y(e) + Y(tp)) / 2, 'BUY · R:R 2', '#3a4352') + tag(Y(slv) + 15, 'Stop', '#f23645');
+  // axe prix
+  s += `<line x1="${pw}" x2="${pw}" y1="0" y2="${H}" stroke="#222b3b"/><rect x="${pw}" y="${Y(e) - 10}" width="${ax}" height="20" fill="#089981"/><text x="${pw + 7}" y="${Y(e) + 4}" fill="#fff" font-size="11">${f(e)}</text>`;
+  svg.innerHTML = s;
+  document.getElementById('heroPx').firstChild.textContent = f(e).replace(/^(\d)(\d{3})/, '$1 $2');
+}
+const heroRO = new ResizeObserver(drawHero); heroRO.observe(svg);
+}
+</script>
+</body>
+</html>

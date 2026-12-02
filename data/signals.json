@@ -1,1 +1,33 @@
-{"signals":[]}
+{
+ "signals": [
+  {
+   "id": "1HZ10V:1796228100",
+   "sym": "1HZ10V",
+   "name": "Volatility 10 (1s) Index",
+   "dir": 1,
+   "e": 9714.083453598278,
+   "sl": 9682.64189433405,
+   "tp": 9778.31,
+   "tp1": 9745.525012862505,
+   "ext": 9803.0348,
+   "rr": 2.04,
+   "txt": "BUY limit 9714.08 · Stop 9682.64 · TP1 9745.53 · TP2 9778.31 · R:R 2.0",
+   "why": "H4 haussier (D1 pas aligné : prudence) · zone d'origine H1 (mouvement de 3.4 ATR, intacte) · confirmé en H1 · stop au-delà du Strong H4 · TP1 = 50 % de la position puis stop à l'entrée · TP2 = liquidité H4 · fin d'impulsion probable (Fibo 1,272) vers 9803.03.",
+   "inval": "Annulé si une bougie H4 clôture en dessous de 9687.41 (Strong Low H4).",
+   "t": 1796228100,
+   "issued": 1796229339,
+   "res": {
+    "st": "pending",
+    "r": 0
+   },
+   "n": "pending"
+  }
+ ],
+ "stats": {
+  "n": 1,
+  "done": 0,
+  "wins": 0,
+  "sumR": 0
+ },
+ "updated": 1796229339
+}

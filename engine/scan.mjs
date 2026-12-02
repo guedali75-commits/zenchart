@@ -55,6 +55,21 @@ for (const sym of MARKETS) {
 }
 
 ws.close();
+
+/* 3. notifications sur le téléphone (application ntfy, canal zenchart-signaux-871b69) */
+const TOPIC = 'zenchart-signaux-871b69', SITE = 'https://guedali75-commits.github.io/zenchart/app.html';
+const MSG = {pending: ['Nouveau signal', 'chart_with_upwards_trend', 4], open: ['Ordre déclenché', 'zap', 4], tp1: ['TP1 atteint · stop remonté à l’entrée', 'white_check_mark', 3],
+  tp: ['Objectif atteint ✓', 'trophy', 4], be: ['TP1 pris, reste sorti à l’entrée', 'white_check_mark', 3], sl: ['Stop touché ✗', 'x', 3], expired: ['Non déclenché (expiré)', 'hourglass', 2], closed: ['Fin de validité', 'hourglass', 2]};
+for (const s of db.signals) {
+  const st = s.res ? (s.res.st === 'open' && s.res.hit1 ? 'tp1' : s.res.st) : 'pending';
+  if (s.n === st || !MSG[st]) continue;
+  const [what, tag, prio] = MSG[st], r = s.res && s.res.r ? ` · ${s.res.r >= 0 ? '+' : ''}${s.res.r}R` : '';
+  try {
+    await fetch('https://ntfy.sh', {method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({topic: TOPIC, title: `${s.name} : ${what}${['tp', 'be', 'sl', 'closed'].includes(st) ? r : ''}`, message: `${s.txt}\n${st === 'pending' ? s.why : s.inval}`, tags: [tag], priority: prio, click: SITE})});
+    s.n = st;
+  } catch (e) { console.log('notification impossible', e.message); }
+}
 db.signals = db.signals.slice(-500);
 if (JSON.stringify(db.signals) !== before) {
   const fin = db.signals.filter(s => ['tp', 'be', 'sl', 'closed'].includes(s.res && s.res.st));

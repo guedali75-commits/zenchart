@@ -1,0 +1,8 @@
+name: Test notification
+on: workflow_dispatch
+jobs:
+  notif:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -s -H "Content-Type: application/json" -d '{"topic":"zenchart-signaux-871b69","title":"ZenChart : test réussi ✓","message":"Les notifications marchent. Tu recevras ici chaque signal officiel et son résultat (déclenchement, TP1, objectif, stop).","tags":["white_check_mark"],"priority":4,"click":"https://guedali75-commits.github.io/zenchart/app.html"}' https://ntfy.sh

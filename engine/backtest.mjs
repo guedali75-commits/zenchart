@@ -88,6 +88,41 @@ function choch(R, rr, tp1R, needD1, o = {}){ /* entrée au marché après un CHo
   if (risk > h4.atr * 1.5) return null;
   return {dir: bias, e: price, sl: slp, tp: price + bias * rr * risk, tp1: tp1R ? price + bias * tp1R * risk : null, rr};
 }
+
+/* BrokenZones H4 « pas de retour » (robot MT5 BrokenZones_H4_EA v1.60) : premier swing H4 (3 bougies de chaque côté)
+   cassé par une clôture dans le sens de la tendance (sommets descendants / creux montants), la bougie H4 suivante
+   ne revient pas toucher le niveau → entrée au marché, stop 0,05 ATR derrière le niveau (min 0,3 ATR), TP 3R.
+   Filtre anti-range : Efficiency Ratio des 20 dernières clôtures D1 >= erMin. */
+function atrAt(B, j, n = 14){ let s = 0, c = 0; for (let q = Math.max(1, j - n + 1); q <= j; q++) { s += Math.max(B[q].h, B[q - 1].c) - Math.min(B[q].l, B[q - 1].c); c++; } return c ? s / c : 0; }
+function erD1(T, n = 20){ const D = H.D1, i = idxAt(D, T) - 1; if (i < n) return 1; const net = Math.abs(D[i].c - D[i - n].c); let path = 0; for (let q = i - n + 1; q <= i; q++) path += Math.abs(D[q].c - D[q - 1].c); return path ? net / path : 0; }
+function brokenZone(T, o = {}){
+  const B = H.H4, i = idxAt(B, T); if (i < 320 || B[i].t !== T) return null;
+  const j = i - 2, k = i - 1, S = 3;
+  if (o.er && erD1(T) < o.er) return null;
+  const isH = q => { for (let m = 1; m <= S; m++) if (!(B[q].h > B[q - m].h && B[q].h >= B[q + m].h)) return false; return true; };
+  const isL = q => { for (let m = 1; m <= S; m++) if (!(B[q].l < B[q - m].l && B[q].l <= B[q + m].l)) return false; return true; };
+  const ph = [], pl = []; for (let q = j - 300; q <= j - S - 1; q++) { if (isH(q)) ph.push(q); if (isL(q)) pl.push(q); }
+  for (const dir of [-1, 1]) {
+    if (o.only && o.only !== dir) continue;
+    const piv = dir === -1 ? pl : ph, opp = dir === -1 ? ph : pl;
+    const oc = opp.filter(q => q + S <= j); if (oc.length < 2) continue;
+    const a1 = oc.at(-1), a0 = oc.at(-2);
+    if (dir === -1 ? !(B[a1].h < B[a0].h) : !(B[a1].l > B[a0].l)) continue;
+    for (const q of piv) {
+      const L = dir === -1 ? B[q].l : B[q].h;
+      if (dir * (B[j].c - L) <= 0) continue;
+      let before = false; for (let b = q + S + 1; b < j; b++) if (dir * (B[b].c - L) > 0) { before = true; break; }
+      if (before) continue;
+      if (dir === -1 ? B[k].h >= L : B[k].l <= L) return null;      /* retour sur le niveau : cassure faible */
+      const a = atrAt(B, j), e = B[k].c; let sl = L - dir * 0.05 * a;
+      if (dir * (e - sl) < 0.3 * a) sl = e - dir * 0.3 * a;
+      const risk = Math.abs(e - sl);
+      return {dir, e, sl, tp: e + dir * 3 * risk, tp1: null, rr: 3};
+    }
+  }
+  return null;
+}
+const BZ_LIFE = 200 * 14400;
 const VARIANTS = {
   base:        {life: SIG_LIFE, f: (R, st) => st.dir ? {dir: st.dir, e: st.e, sl: st.sl, tp: st.tp, tp1: st.tp1, rr: st.rr} : null},
   C3:          {life: SIG_LIFE, f: R => choch(R, 3, 1, false)},
@@ -97,6 +132,9 @@ const VARIANTS = {
   C3_filtres:  {life: SIG_LIFE, f: R => choch(R, 3, 1, false, {spike: true, session: true})},
   C3_tout:     {life: SIG_LIFE, f: R => choch(R, 3, 1, false, {sweep: true, spike: true, session: true})},
   C2_filtres:  {life: SIG_LIFE, f: R => choch(R, 2, 1, false, {spike: true, session: true})},
+  BZ_brut:     {life: BZ_LIFE, f: (R, st, T) => brokenZone(T)},
+  BZ:          {life: BZ_LIFE, f: (R, st, T) => brokenZone(T, {er: 0.30})},
+  BZ_er40:     {life: BZ_LIFE, f: (R, st, T) => brokenZone(T, {er: 0.40})},
 };
 const trades = {}; const busy = {}; for (const v in VARIANTS) { trades[v] = []; busy[v] = 0; }
 if (H.M15.length > 1000 && H.H4.length > 100) {
@@ -108,8 +146,8 @@ if (H.M15.length > 1000 && H.H4.length > 100) {
     const st = makeSetup(SYM, R);
     for (const [v, V] of Object.entries(VARIANTS)) {
       if (T < busy[v]) continue;
-      const sg = V.f(R, st); if (!sg) continue;
-      const sig = {...sg, sym: SYM, t: R.M15.last.t};
+      const sg = V.f(R, st, T); if (!sg) continue;
+      const sig = {...sg, sym: SYM, t: T - 900};
       const res = follow(sig, V.life);
       trades[v].push({dir: sig.dir, t: sig.t, st: res.st, r: Math.round(res.r * 100) / 100});
       busy[v] = res.tEnd === Infinity ? Infinity : res.tEnd + 1;

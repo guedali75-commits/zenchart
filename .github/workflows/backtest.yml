@@ -37,7 +37,7 @@ jobs:
           node -e '
             const fs=require("fs"); const files=fs.readdirSync("bt"); const out={updated:Math.floor(Date.now()/1000), markets:[], variants:{}};
             for (const f of files) { const d=JSON.parse(fs.readFileSync("bt/"+f)); out.markets.push(d.stats);
-              for (const [v,list] of Object.entries(d.trades)) { const o=out.variants[v]||(out.variants[v]={trades:0,filled:0,wins:0,sumR:0,pos:0,mk:0}); const s=d.stats.v[v];
+              for (const [v,list] of Object.entries(d.trades)) { const o=out.variants[v]||(out.variants[v]={trades:0,filled:0,wins:0,sumR:0,pos:0,mk:0,h1:0,h2:0}); const s=d.stats.v[v]; o.h1=Math.round((o.h1+s.h1)*100)/100; o.h2=Math.round((o.h2+s.h2)*100)/100;
                 o.trades+=s.signals; o.filled+=s.filled; o.wins+=s.wins; o.sumR=Math.round((o.sumR+s.sumR)*100)/100; o.mk++; if (s.sumR>0) o.pos++; } }
             for (const o of Object.values(out.variants)) { o.winRate=o.filled?Math.round(o.wins/o.filled*1000)/10:null; o.avgR=o.filled?Math.round(o.sumR/o.filled*100)/100:null; }
             fs.writeFileSync("data/backtest.json", JSON.stringify(out));

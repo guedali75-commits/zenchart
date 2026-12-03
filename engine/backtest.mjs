@@ -46,8 +46,8 @@ function analyse(name, T){
   const r = smc(arr.slice(Math.max(0, i - 599), i + 1)); cache[name] = {key, r}; return r;
 }
 /* suivi d'un signal avec l'heure de sa conclusion */
-function follow(s){
-  const B = H.M15, long = s.dir === 1, e = s.e, risk = Math.abs(e - s.sl) || 1e-12, end = s.t + SIG_LIFE;
+function follow(s, life = SIG_LIFE){
+  const B = H.M15, long = s.dir === 1, e = s.e, risk = Math.abs(e - s.sl) || 1e-12, end = s.t + life;
   const R1 = s.tp1 ? Math.abs(s.tp1 - e) / risk : 0, R2 = Math.abs(s.tp - e) / risk;
   let k = idxAt(B, s.t) + 1; while (k < B.length && B[k].t <= end && !(B[k].l <= e && B[k].h >= e)) k++;
   if (k >= B.length) return {st: 'open', r: 0, tEnd: Infinity};
@@ -64,28 +64,58 @@ function follow(s){
   return {st: 'closed', r: hit1 ? 0.5 * R1 + 0.5 * cur : cur, tEnd: end, hit1};
 }
 
-const trades = [];
+/* ---------- variantes testées ---------- */
+const eqOf = h4 => (h4.strong.p + h4.weak.p) / 2;
+function fixed(base, R, rr, tp1R){ /* même entrée et même stop, objectif fixe en R */
+  const risk = Math.abs(base.e - base.sl); return {...base, tp: base.e + base.dir * rr * risk, tp1: tp1R ? base.e + base.dir * tp1R * risk : null, rr};
+}
+function choch(R, rr, tp1R, needD1){ /* entrée au marché après un CHoCH M15 récent dans le sens du H4, prix du bon côté de l'équilibre */
+  const h4 = R.H4, m = R.M15; if (!h4 || !m) return null;
+  const bias = h4.trend, price = m.last.c, eq = eqOf(h4);
+  if (bias === -1 ? price < eq : price > eq) return null;
+  if (needD1 && (!R.D1 || R.D1.trend !== bias)) return null;
+  const ev = m.events.filter(e => e.k === 'CHoCH').pop();
+  if (!ev || ev.d !== bias || m.trend !== bias || m.last.t - ev.t > 4 * 900) return null;
+  const sl = m.strong.p + bias * -1 * m.atr * 0.25 * -1;  /* au-delà du Strong M15 */
+  const slp = bias === -1 ? m.strong.p + m.atr * 0.25 : m.strong.p - m.atr * 0.25;
+  const risk = Math.abs(price - slp); if (risk <= 0 || (bias === -1 ? slp <= price : slp >= price)) return null;
+  if (risk > h4.atr * 1.5) return null;
+  return {dir: bias, e: price, sl: slp, tp: price + bias * rr * risk, tp1: tp1R ? price + bias * tp1R * risk : null, rr};
+}
+const VARIANTS = {
+  base:      {life: SIG_LIFE, f: (R, st) => st.dir ? {dir: st.dir, e: st.e, sl: st.sl, tp: st.tp, tp1: st.tp1, rr: st.rr} : null},
+  A_2R:      {life: SIG_LIFE, f: (R, st) => st.dir ? fixed(st, R, 2, 1) : null},
+  A_1_5R:    {life: SIG_LIFE, f: (R, st) => st.dir ? fixed(st, R, 1.5, 0) : null},
+  B_stopH1:  {life: SIG_LIFE, f: (R, st) => { if (!st.dir) return null; const h1 = R.H1, sl = h1.strong.p + (st.dir === -1 ? 1 : -1) * h1.atr * 0.25;
+                if (st.dir === -1 ? sl <= st.e : sl >= st.e) return null; return fixed({...st, sl}, R, 2, 1); }},
+  C_choch2R: {life: SIG_LIFE, f: R => choch(R, 2, 1, false)},
+  C_choch3R: {life: SIG_LIFE, f: R => choch(R, 3, 1, false)},
+  C_chochD1: {life: SIG_LIFE, f: R => choch(R, 2, 1, true)},
+  D_5jours:  {life: 5 * 86400, f: (R, st) => st.dir ? {dir: st.dir, e: st.e, sl: st.sl, tp: st.tp, tp1: st.tp1, rr: st.rr} : null},
+};
+const trades = {}; const busy = {}; for (const v in VARIANTS) { trades[v] = []; busy[v] = 0; }
 if (H.M15.length > 1000 && H.H4.length > 100) {
   const start = Math.max(H.M15[600].t, H.H1[200] ? H.H1[200].t : 0, H.H4[150] ? H.H4[150].t : 0, H.D1[60] ? H.D1[60].t : 0);
   const stop = H.M15.at(-1).t;
-  let busyUntil = 0;
   for (let T = Math.ceil(start / 3600) * 3600; T <= stop; T += 3600) {
-    if (T < busyUntil) continue;
     const R = {D1: analyse('D1', T), H4: analyse('H4', T), H1: analyse('H1', T), M15: analyse('M15', T)};
     if (!R.H4 || !R.H1 || !R.M15) continue;
     const st = makeSetup(SYM, R);
-    if (!st.dir) continue;
-    const sig = {sym: SYM, dir: st.dir, e: st.e, sl: st.sl, tp: st.tp, tp1: st.tp1, rr: st.rr, t: R.M15.last.t, d1: !!(R.D1 && R.D1.trend === st.dir)};
-    const res = follow(sig);
-    trades.push({...sig, st: res.st, r: Math.round(res.r * 100) / 100, hit1: !!res.hit1, tEnd: res.tEnd === Infinity ? null : res.tEnd});
-    busyUntil = res.tEnd === Infinity ? Infinity : res.tEnd + 1;
+    for (const [v, V] of Object.entries(VARIANTS)) {
+      if (T < busy[v]) continue;
+      const sg = V.f(R, st); if (!sg) continue;
+      const sig = {...sg, sym: SYM, t: R.M15.last.t};
+      const res = follow(sig, V.life);
+      trades[v].push({dir: sig.dir, t: sig.t, st: res.st, r: Math.round(res.r * 100) / 100});
+      busy[v] = res.tEnd === Infinity ? Infinity : res.tEnd + 1;
+    }
   }
 }
-const done = trades.filter(t => ['tp', 'be', 'sl', 'closed'].includes(t.st));
-const sum = done.reduce((a, t) => a + t.r, 0), wins = done.filter(t => t.r > 0).length;
-let peak = 0, cum = 0, dd = 0; for (const t of done) { cum += t.r; peak = Math.max(peak, cum); dd = Math.min(dd, cum - peak); }
-const stats = {sym: SYM, from: H.M15[0] && H.M15[0].t, to: H.M15.at(-1) && H.M15.at(-1).t, signals: trades.length, filled: done.length, expired: trades.filter(t => t.st === 'expired').length,
-  wins, winRate: done.length ? Math.round(wins / done.length * 1000) / 10 : null, sumR: Math.round(sum * 100) / 100, avgR: done.length ? Math.round(sum / done.length * 100) / 100 : null, maxDD: Math.round(dd * 100) / 100,
-  tp: done.filter(t => t.st === 'tp').length, be: done.filter(t => t.st === 'be').length, sl: done.filter(t => t.st === 'sl').length, closed: done.filter(t => t.st === 'closed').length};
+const statsOf = list => { const done = list.filter(t => ['tp', 'be', 'sl', 'closed'].includes(t.st)), sum = done.reduce((a, t) => a + t.r, 0), wins = done.filter(t => t.r > 0).length;
+  let peak = 0, cum = 0, dd = 0; for (const t of done) { cum += t.r; peak = Math.max(peak, cum); dd = Math.min(dd, cum - peak); }
+  return {signals: list.length, filled: done.length, wins, winRate: done.length ? Math.round(wins / done.length * 1000) / 10 : null, sumR: Math.round(sum * 100) / 100, avgR: done.length ? Math.round(sum / done.length * 100) / 100 : null, maxDD: Math.round(dd * 100) / 100,
+    tp: done.filter(t => t.st === 'tp').length, sl: done.filter(t => t.st === 'sl').length}; };
+const stats = {sym: SYM, from: H.M15[0] && H.M15[0].t, to: H.M15.at(-1) && H.M15.at(-1).t, v: {}};
+for (const v in VARIANTS) stats.v[v] = statsOf(trades[v]);
 console.log('STATS', JSON.stringify(stats));
 writeFileSync(`bt-${SYM}.json`, JSON.stringify({stats, trades}));

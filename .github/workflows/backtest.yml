@@ -35,12 +35,13 @@ jobs:
       - name: Rassembler les résultats
         run: |
           node -e '
-            const fs=require("fs"); const files=fs.readdirSync("bt"); const out={updated:Math.floor(Date.now()/1000), markets:[], trades:[]};
-            for (const f of files) { const d=JSON.parse(fs.readFileSync("bt/"+f)); out.markets.push(d.stats); out.trades.push(...d.trades); }
-            const done=out.trades.filter(t=>["tp","be","sl","closed"].includes(t.st)); const s=done.reduce((a,t)=>a+t.r,0);
-            out.total={signals:out.trades.length, filled:done.length, wins:done.filter(t=>t.r>0).length, sumR:Math.round(s*100)/100, avgR:done.length?Math.round(s/done.length*100)/100:null};
+            const fs=require("fs"); const files=fs.readdirSync("bt"); const out={updated:Math.floor(Date.now()/1000), markets:[], variants:{}};
+            for (const f of files) { const d=JSON.parse(fs.readFileSync("bt/"+f)); out.markets.push(d.stats);
+              for (const [v,list] of Object.entries(d.trades)) { const o=out.variants[v]||(out.variants[v]={trades:0,filled:0,wins:0,sumR:0,pos:0,mk:0}); const s=d.stats.v[v];
+                o.trades+=s.signals; o.filled+=s.filled; o.wins+=s.wins; o.sumR=Math.round((o.sumR+s.sumR)*100)/100; o.mk++; if (s.sumR>0) o.pos++; } }
+            for (const o of Object.values(out.variants)) { o.winRate=o.filled?Math.round(o.wins/o.filled*1000)/10:null; o.avgR=o.filled?Math.round(o.sumR/o.filled*100)/100:null; }
             fs.writeFileSync("data/backtest.json", JSON.stringify(out));
-            console.log(JSON.stringify(out.total)); for (const m of out.markets.sort((a,b)=>b.sumR-a.sumR)) console.log(JSON.stringify(m));'
+            for (const [v,o] of Object.entries(out.variants)) console.log("VAR", v, JSON.stringify(o));'
       - run: |
           git config user.name "zenchart-bot"; git config user.email "zenchart-bot@users.noreply.github.com"
           git add data/backtest.json

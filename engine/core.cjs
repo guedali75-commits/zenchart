@@ -127,12 +127,65 @@ function setupBZ(sym, R){
     why: `Règle BrokenZones H4 (en test) · ${dir === -1 ? 'creux' : 'sommet'} H4 de ${f(z.L)} cassé en clôture dans le sens de la tendance (${dir === -1 ? 'sommets descendants' : 'creux montants'}) · la bougie H4 suivante n'est pas revenue sur le niveau · marché directionnel (ER D1 ${z.er.toFixed(2)}) · stop derrière le niveau cassé · objectif 3 R.`,
     inval: `Annulé si le prix revient ${dir === -1 ? 'au-dessus' : 'en dessous'} de ${f(z.sl)} · durée max ≈ 33 jours.`};
 }
+/* CONTINUATION M15 (en test, or seulement) — setup B du module zones offre/demande du robot MT5 ORDER BLOC FUSION BOS.
+   Backtest d'un an sur l'or : 73 trades, 53 % de gains, +27 R, positif sur les deux semestres.
+   Sens imposé par la tendance H4 (swings 5) et tendance M15 (swings majeurs 10) pas opposée. Vente : sommet mineur plus bas
+   que le précédent, puis clôture M15 sous le creux mineur entre les deux → entrée au marché, stop 0,5 ATR au-dessus du sommet,
+   TP = prochain swing majeur M15 non pris (≥ 1,5 R) sinon 2 R, stop à l'entrée à 1,5 R. Achat : symétrique.
+   M = bougies M15, G = bougies H4 (la dernière de chaque tableau est en formation). */
+const SDB_LIFE = 10 * 86400;
+function sdzCont(M, G){
+  const N = M.length, c = N - 2, lo0 = Math.max(0, c - 399); if (N < 450 || !G || G.length < 320) return {short: 'Données insuffisantes'};
+  let tr = 0; for (let i = c - 13; i <= c; i++) tr += Math.max(M[i].h, M[i - 1].c) - Math.min(M[i].l, M[i - 1].c);
+  const atr = tr / 14;
+  const sw = (S, high) => { const out = []; for (let i = c - S; i >= lo0 + S; i--) { let ok = true;
+    for (let k = 1; k <= S && ok; k++) { if (high) { if (M[i - k].h >= M[i].h || M[i + k].h > M[i].h) ok = false; } else { if (M[i - k].l <= M[i].l || M[i + k].l < M[i].l) ok = false; } }
+    if (ok) out.push(i); } return out; };
+  const f = G.length - 1, S5 = 5, h = [], l = [];
+  for (let i = f - S5 - 1; i >= Math.max(S5, f - 299) && (h.length < 2 || l.length < 2); i--) { let iH = true, iL = true;
+    for (let k = 1; k <= S5; k++) { if (G[i - k].h >= G[i].h || G[i + k].h > G[i].h) iH = false; if (G[i - k].l <= G[i].l || G[i + k].l < G[i].l) iL = false; }
+    if (iH && h.length < 2) h.push(G[i].h); if (iL && l.length < 2) l.push(G[i].l); }
+  let ht = 0; if (h.length === 2 && l.length === 2) { const cl = G[f - 1].c; ht = cl < l[0] ? -1 : cl > h[0] ? 1 : (h[0] < h[1] && l[0] < l[1]) ? -1 : (h[0] > h[1] && l[0] > l[1]) ? 1 : 0; }
+  if (!ht) return {short: 'Tendance H4 neutre'};
+  const mjH = sw(10, true), mjL = sw(10, false);
+  let mt = 0; if (mjH.length >= 2 && mjL.length >= 2) { const cl = M[c].c; mt = cl < M[mjL[0]].l ? -1 : cl > M[mjH[0]].h ? 1 : (M[mjH[0]].h < M[mjH[1]].h && M[mjL[0]].l < M[mjL[1]].l) ? -1 : (M[mjH[0]].h >= M[mjH[1]].h && M[mjL[0]].l >= M[mjL[1]].l) ? 1 : 0; }
+  if (mt && mt !== ht) return {short: 'M15 opposé au H4'};
+  const hiS = i => { let m = -Infinity; for (let k = i + 1; k <= c; k++) m = Math.max(m, M[k].h); return m; };
+  const loS = i => { let m = Infinity; for (let k = i + 1; k <= c; k++) m = Math.min(m, M[k].l); return m; };
+  const target = (d, e, sl) => { const risk = Math.abs(e - sl); let best = 0;
+    if (d < 0) { for (const i of mjL) { const p = M[i].l; if (p >= e || loS(i) < p) continue; if (!best || p > best) best = p; } }
+    else { for (const i of mjH) { const p = M[i].h; if (p <= e || hiS(i) > p) continue; if (!best || p < best) best = p; } }
+    if (!best) return e + d * 2 * risk; return Math.abs(best - e) / risk < 1.5 ? 0 : best; };
+  const mnH = sw(3, true), mnL = sw(3, false), d = ht;
+  if (d < 0 && mnH.length >= 2 && mnL.length) { const mh = mnH[0], pmh = mnH[1];
+    if (M[mh].h < M[pmh].h && hiS(mh) <= M[mh].h) { const ml = mnL.find(i => i < mh && i > pmh);
+      if (ml != null && M[c].c < M[ml].l && M[c - 1].c >= M[ml].l) { const e = M[c].c, sl = M[mh].h + 0.5 * atr, tp = target(-1, e, sl);
+        if (tp) return {dir: -1, e, sl, tp, lvl: M[ml].l, swing: M[mh].h}; } } }
+  if (d > 0 && mnL.length >= 2 && mnH.length) { const ml = mnL[0], pml = mnL[1];
+    if (M[ml].l > M[pml].l && loS(ml) >= M[ml].l) { const mh = mnH.find(i => i < ml && i > pml);
+      if (mh != null && M[c].c > M[mh].h && M[c - 1].c <= M[mh].h) { const e = M[c].c, sl = M[ml].l - 0.5 * atr, tp = target(1, e, sl);
+        if (tp) return {dir: 1, e, sl, tp, lvl: M[mh].h, swing: M[ml].l}; } } }
+  return {short: `Attendre une continuation ${d < 0 ? 'baissière' : 'haussière'} M15`};
+}
+function setupSDB(sym, R){
+  const f = v => fmtS(v, sym), b = R._b || {};
+  if (!b.M15 || !b.H4) return null;
+  const z = sdzCont(b.M15, b.H4); if (!z.dir) return null;
+  const d = z.dir, risk = Math.abs(z.e - z.sl), rr = Math.abs(z.tp - z.e) / risk;
+  return {dir: d, e: z.e, sl: z.sl, tp: z.tp, tp1: null, be: 1.5, rr, sym, rule: 'SDB', life: SDB_LIFE,
+    txt: `${d === -1 ? 'SELL' : 'BUY'} au marché ${f(z.e)} · Stop ${f(z.sl)} · TP ${f(z.tp)} · R:R ${rr.toFixed(1)} · règle en test`,
+    why: `Continuation M15 (en test, robot FUSION BOS) · H4 ${d === -1 ? 'baissier' : 'haussier'} · ${d === -1 ? 'sommet plus bas' : 'creux plus haut'} (${f(z.swing)}) puis clôture ${d === -1 ? 'sous le creux' : 'au-dessus du sommet'} mineur ${f(z.lvl)} · stop 0,5 ATR derrière le swing · TP au prochain swing majeur M15 · stop remonté à l'entrée à 1,5 R.`,
+    inval: `Annulé si le prix revient ${d === -1 ? 'au-dessus' : 'en dessous'} de ${f(z.sl)} · durée max 10 jours.`};
+}
 const ruleOf = sym => /^(BOOM|CRASH)/.test(sym) ? 'C' : 'BZ';
+const EXTRA = {frxXAUUSD: [setupSDB]};   /* règles supplémentaires par marché */
 /* RÈGLE C (en test) — validée par le backtest d'un an sur 16 marchés (+15 R, 54 % de gains, positive sur les deux semestres) :
    biais H4 + prix du bon côté de l'équilibre Fibo 50 % + CHoCH M15 récent (≤ 1 h) dans le sens du H4 → entrée au marché,
    stop au-delà du Strong M15, TP1 = 1 R (moitié de la position, puis stop à l'entrée), TP2 = 3 R. Boom : achats seulement, Crash : ventes seulement. */
 function makeSetup(sym, R = AUTO.res){
-  if (ruleOf(sym) === 'BZ') return setupBZ(sym, R);
+  if (ruleOf(sym) === 'BZ') { const st = setupBZ(sym, R); if (st.dir) return st;
+    for (const g of EXTRA[sym] || []) { const x = g(sym, R); if (x) return x; }
+    return st; }
   const h4 = R.H4, d1 = R.D1, m = R.M15, f = v => fmtS(v, sym);
   if (!h4 || !m) return {txt: 'Pas assez de données pour proposer une entrée.', short: 'Données insuffisantes'};
   const bias = h4.trend, price = m.last.c, eq = fibAt(h4, 0.5), side = bias === 1 ? 'acheteur' : 'vendeur', word = bias === -1 ? 'baissier' : 'haussier';
@@ -156,14 +209,15 @@ function evalSig(s, B){
   const R1 = s.tp1 ? Math.abs(s.tp1 - e) / risk : 0, R2 = Math.abs(tp - e) / risk, now = Math.floor(Date.now() / 1000);
   const f = B.findIndex(b => b.t > s.t && b.t <= end && b.l <= e && b.h >= e);
   if (f < 0) return {st: now > end ? 'expired' : 'pending', r: 0};
-  let slc = sl, hit1 = false, k = f, last = f;
+  let slc = sl, hit1 = false, beOn = false, k = f, last = f;
   for (; k < B.length && B[k].t <= end; k++) {
     const q = B[k]; last = k;
-    if (long ? q.l <= slc : q.h >= slc) return hit1 ? {st: 'be', r: 0.5 * R1} : {st: 'sl', r: -1};
+    if (long ? q.l <= slc : q.h >= slc) return hit1 ? {st: 'be', r: 0.5 * R1} : beOn ? {st: 'be', r: 0} : {st: 'sl', r: -1};
     if (s.tp1 && !hit1 && (long ? q.h >= s.tp1 : q.l <= s.tp1)) { hit1 = true; slc = e; }
     if (long ? q.h >= tp : q.l <= tp) return {st: 'tp', r: hit1 ? 0.5 * R1 + 0.5 * R2 : R2};
+    if (s.be && !beOn && (long ? q.h - e : e - q.l) >= s.be * risk) { beOn = true; slc = e; }
   }
   const cur = (long ? B[last].c - e : e - B[last].c) / risk, r = hit1 ? 0.5 * R1 + 0.5 * cur : cur;
   return {st: now > end ? 'closed' : 'open', r, hit1};
 }
-module.exports = {smc, makeSetup, evalSig, toBars, SYMS, SIG_LIFE, brokenZone, BZ_LIFE};
+module.exports = {smc, makeSetup, evalSig, toBars, SYMS, SIG_LIFE, brokenZone, BZ_LIFE, sdzCont};

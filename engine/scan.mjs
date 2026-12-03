@@ -41,17 +41,17 @@ for (const s of db.signals) {
 /* 2. nouveaux signaux (un seul actif par marché) */
 for (const sym of MARKETS) {
   if (!SYMS[sym]) continue;
-  if (db.signals.some(s => s.sym === sym && !s.final)) continue;
   const R = {};
   for (const [name, tf] of TFS) {
     const m = await req({ticks_history: sym, count: 600, end: 'latest', style: 'candles', granularity: tf});
-    if (!m.error) { const bars = toBars(m.candles), r = smc(bars); if (r) R[name] = r; if (name === 'H4' || name === 'D1') { R._b = R._b || {}; R._b[name] = bars; } }
+    if (!m.error) { const bars = toBars(m.candles), r = smc(bars); if (r) R[name] = r; if (name === 'H4' || name === 'D1' || name === 'M15') { R._b = R._b || {}; R._b[name] = bars; } }
   }
   const st = makeSetup(sym, R);
   console.log(sym.padEnd(10), Object.keys(R).join(','), '→', st.dir ? st.txt : st.short || st.txt);
   if (!st.dir || !R.M15) continue;
+  if (db.signals.some(s => s.sym === sym && !s.final && (s.rule || '') === st.rule)) { console.log('   déjà un signal actif de cette règle'); continue; }  /* un seul signal actif par marché et par règle */
   db.signals.push({id: `${sym}:${R.M15.last.t}`, sym, name: names[sym] || sym, dir: st.dir, e: st.e, sl: st.sl, tp: st.tp, tp1: st.tp1, ext: st.ext, rr: Math.round(st.rr * 100) / 100,
-    rule: st.rule || '', life: st.life || SIG_LIFE, txt: st.txt, why: st.why, inval: st.inval, t: R.M15.last.t, issued: now, res: {st: 'pending', r: 0}});
+    rule: st.rule || '', life: st.life || SIG_LIFE, be: st.be || 0, txt: st.txt, why: st.why, inval: st.inval, t: R.M15.last.t, issued: now, res: {st: 'pending', r: 0}});
 }
 
 ws.close();

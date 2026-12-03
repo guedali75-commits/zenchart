@@ -5,7 +5,7 @@
    Usage : SYM=frxXAUUSD node engine/backtest.mjs  → écrit bt-<SYM>.json */
 import {createRequire} from 'node:module';
 import {writeFileSync} from 'node:fs';
-const {smc, makeSetup, toBars, SYMS, SIG_LIFE, brokenZone: bzCore, BZ_LIFE: BZL} = createRequire(import.meta.url)('./core.cjs');
+const {smc, makeSetup, toBars, SYMS, SIG_LIFE, brokenZone: bzCore, BZ_LIFE: BZL, sdzCont} = createRequire(import.meta.url)('./core.cjs');
 
 const SYM = process.env.SYM;
 const ws = new WebSocket('wss://api.derivws.com/trading/v1/options/ws/public');
@@ -206,7 +206,7 @@ function sdzRun(){
       if (!be && (long ? q.h - e : e - q.l) >= 1.5 * risk) { be = true; sl = e + (long ? 1 : -1) * 0.05 * A[c]; } }
     if (k >= N) return {st: 'open', r: 0, k: N};
     return {st: 'closed', r: (long ? B[k - 1].c - e : e - B[k - 1].c) / risk, k}; }
-  const SV = {SD_A: ['A'], SD_B: ['B'], SD_C: ['C'], SD_tout: ['C', 'B', 'A'], SD_BC: ['C', 'B']};
+  const SV = {SD_A: ['A'], SD_B: ['B'], SD_C: ['C'], SD_tout: ['C', 'B', 'A'], SD_B_site: ['S']};
   for (const v in SV) { trades[v] = []; busy[v] = 0; }
   const done = {}; for (const v in SV) done[v] = new Set();
   const c0 = Math.max(600, idxAt(B, G[320].t));
@@ -236,6 +236,7 @@ function sdzRun(){
       let e, sl; if (d < 0) { if (q.h < z.hi + 0.1 * atr || q.c >= z.hi || q.c >= q.o) continue; e = q.c; sl = q.h + 0.15 * atr; }
       else { if (q.l > z.lo - 0.1 * atr || q.c <= z.lo || q.c <= q.o) continue; e = q.c; sl = q.l - 0.15 * atr; }
       const tp = target(d, e, sl, c, mjH, mjL); if (!tp) continue; return {key: 'C' + z.t0, dir: d, e, sl, tp}; } return null; };
+    cand.S = () => { const z = sdzCont(B.slice(c - 599, c + 2), G.slice(Math.max(0, f - 399), f + 1)); return z.dir ? {key: 'S' + B[c].t, dir: z.dir, e: z.e, sl: z.sl, tp: z.tp} : null; };
     const got = {};
     for (const v of free) { for (const k of SV[v]) { if (!(k in got)) got[k] = cand[k](); const sg = got[k]; if (!sg || done[v].has(sg.key)) continue;
       done[v].add(sg.key); const res = run(sg, c); trades[v].push({dir: sg.dir, t: B[c].t, st: res.st, r: Math.round(res.r * 100) / 100, s: k}); busy[v] = res.k + 1; break; } }

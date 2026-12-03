@@ -18,7 +18,7 @@
    "issued": 1796229339,
    "res": {
     "st": "open",
-    "r": -0.41,
+    "r": -0.7,
     "hit1": false
    },
    "n": "open"
@@ -65,7 +65,7 @@
    "issued": 1796299320,
    "res": {
     "st": "open",
-    "r": 0.17,
+    "r": 0.25,
     "hit1": false
    },
    "n": "open"
@@ -89,18 +89,18 @@
    "t": 1796320800,
    "issued": 1796321821,
    "res": {
-    "st": "open",
-    "r": -0.31,
-    "hit1": false
+    "st": "sl",
+    "r": -1
    },
-   "n": "open"
+   "n": "sl",
+   "final": true
   }
  ],
  "stats": {
   "n": 4,
-  "done": 0,
+  "done": 1,
   "wins": 0,
-  "sumR": 0
+  "sumR": -1
  },
- "updated": 1796325421
+ "updated": 1796326321
 }

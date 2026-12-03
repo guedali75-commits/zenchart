@@ -156,12 +156,98 @@ if (H.M15.length > 1000 && H.H4.length > 100) {
     }
   }
 }
+
+/* ---------- module zones offre/demande (SDZ) du robot MT5 ORDER BLOC FUSION BOS, en M15 ----------
+   Zones = base (≤ 5 petites bougies) + impulsion ≥ 2 ATR en ≤ 3 bougies. Sens : tendance H4 (swings 5) obligatoire,
+   tendance M15 (swings majeurs 10) pas opposée. A = ordre limite au bord d'une zone fraîche (achats seulement, comme
+   dans le robot), B = continuation (cassure du creux / sommet mineur après un sommet plus bas / creux plus haut),
+   C = chasse au stop (mèche hors de la zone, clôture de rejet). Stop 0,5 ATR derrière (C : 0,15 ATR derrière la mèche),
+   TP = swing majeur opposé non pris (≥ 1,5 R) sinon 2 R, break-even à 1,5 R. */
+function sdzRun(){
+  const B = H.M15, N = B.length, G = H.H4; if (N < 1500 || G.length < 320) return;
+  const A = new Array(N).fill(0); { const tr = B.map((b, i) => i ? Math.max(b.h, B[i - 1].c) - Math.min(b.l, B[i - 1].c) : b.h - b.l); let sm = 0; for (let i = 0; i < N; i++) { sm += tr[i]; if (i >= 14) sm -= tr[i - 14]; A[i] = sm / Math.min(i + 1, 14); } }
+  const swingIdx = (S, high) => { const out = []; for (let i = S; i < N - S; i++) { let ok = true; for (let k = 1; k <= S && ok; k++) { if (high) { if (B[i - k].h >= B[i].h || B[i + k].h > B[i].h) ok = false; } else { if (B[i - k].l <= B[i].l || B[i + k].l < B[i].l) ok = false; } } if (ok) out.push(i); } return out; };
+  const MJH = swingIdx(10, true), MJL = swingIdx(10, false), MNH = swingIdx(3, true), MNL = swingIdx(3, false);
+  const recent = (arr, S, c, lo) => { const out = []; for (let q = arr.length - 1; q >= 0; q--) { const i = arr[q]; if (i > c - S) continue; if (i < lo + S) break; out.push(i); } return out; };
+  /* tendance H4 (même logique que le robot) pour chaque bougie H4 en formation f */
+  const htfCache = {};
+  const htf = f => { if (f in htfCache) return htfCache[f]; const S = 5; let h = [], l = [];
+    for (let i = f - S - 1; i >= Math.max(S, f - 299) && (h.length < 2 || l.length < 2); i--) { let iH = true, iL = true;
+      for (let k = 1; k <= S; k++) { if (G[i - k].h >= G[i].h || G[i + k].h > G[i].h) iH = false; if (G[i - k].l <= G[i].l || G[i + k].l < G[i].l) iL = false; }
+      if (iH && h.length < 2) h.push(G[i].h); if (iL && l.length < 2) l.push(G[i].l); }
+    let r = 0; if (h.length === 2 && l.length === 2) { const c = G[f - 1].c; r = c < l[0] ? -1 : c > h[0] ? 1 : (h[0] < h[1] && l[0] < l[1]) ? -1 : (h[0] > h[1] && l[0] > l[1]) ? 1 : 0; }
+    return htfCache[f] = r; };
+  const hiSince = (i, c) => { let m = -Infinity; for (let k = i + 1; k <= c; k++) m = Math.max(m, B[k].h); return m; };
+  const loSince = (i, c) => { let m = Infinity; for (let k = i + 1; k <= c; k++) m = Math.min(m, B[k].l); return m; };
+  function target(dir, e, sl, c, mjH, mjL){ const risk = Math.abs(e - sl); if (!(risk > 0)) return 0; let best = 0;
+    if (dir < 0) { for (const i of mjL) { const p = B[i].l; if (p >= e || loSince(i, c) < p) continue; if (!best || p > best) best = p; } }
+    else { for (const i of mjH) { const p = B[i].h; if (p <= e || hiSince(i, c) > p) continue; if (!best || p < best) best = p; } }
+    if (!best) return e + dir * 2 * risk; if (Math.abs(best - e) / risk < 1.5) return 0; return best; }
+  function zones(c){ const Z = [], lo0 = c - 399;
+    for (let e = c; e > lo0 + 10; e--) { const atr = A[e]; if (!(atr > 0)) continue;
+      for (let len = 1; len <= 3; len++) { const st = e - len + 1; const move = B[e].c - B[st].o; if (Math.abs(move) < 2 * atr) continue; const down = move < 0;
+        let ok = true; for (let k = st; k <= e; k++) { const cd = B[k].c < B[k].o; if (cd !== down && Math.abs(B[k].c - B[k].o) > 0.3 * atr) { ok = false; break; } } if (!ok) continue;
+        let cnt = 0, hi = -Infinity, lo = Infinity; while (cnt < 5 && st - 1 - cnt > lo0) { const k = st - 1 - cnt; if (B[k].h - B[k].l > atr) break; hi = Math.max(hi, B[k].h); lo = Math.min(lo, B[k].l); cnt++; }
+        if (!cnt) break; const h = hi - lo; if (h < 0.15 * atr || h > 2.5 * atr) break;
+        if (down && B[e].c >= lo) break; if (!down && B[e].c <= hi) break;
+        if (Z.some(z => z.supply === down && !(hi < z.lo || lo > z.hi))) break;
+        let status = 0; for (let k = e + 1; k <= c; k++) { if (down) { if (B[k].c > hi) { status = 2; break; } if (B[k].h >= lo) status = 1; } else { if (B[k].c < lo) { status = 2; break; } if (B[k].l <= hi) status = 1; } }
+        if (status !== 2 && c - e + 1 > 200) status = 3;
+        Z.push({supply: down, t0: B[st - cnt].t, hi, lo, e, status}); break; } }
+    return Z; }
+  /* suivi : ordre limite (A) annulé si le TP est atteint avant, break-even à 1,5 R */
+  function run(sg, c){ const long = sg.dir === 1, e = sg.e, risk = Math.abs(e - sg.sl); let k = c + 1;
+    if (sg.limit) { const end = B[c].t + 2 * 86400; while (k < N && B[k].t <= end && !(B[k].l <= e && B[k].h >= e)) { if (long ? B[k].h >= sg.tp : B[k].l <= sg.tp) return {st: 'expired', r: 0, k}; k++; }
+      if (k >= N) return {st: 'open', r: 0, k: N}; if (B[k].t > end) return {st: 'expired', r: 0, k}; }
+    const end = B[k].t + 10 * 86400; let sl = sg.sl, be = false;
+    for (; k < N && B[k].t <= end; k++) { const q = B[k];
+      if (long ? q.l <= sl : q.h >= sl) return {st: be ? 'be' : 'sl', r: be ? (long ? sl - e : e - sl) / risk : -1, k};
+      if (long ? q.h >= sg.tp : q.l <= sg.tp) return {st: 'tp', r: Math.abs(sg.tp - e) / risk, k};
+      if (!be && (long ? q.h - e : e - q.l) >= 1.5 * risk) { be = true; sl = e + (long ? 1 : -1) * 0.05 * A[c]; } }
+    if (k >= N) return {st: 'open', r: 0, k: N};
+    return {st: 'closed', r: (long ? B[k - 1].c - e : e - B[k - 1].c) / risk, k}; }
+  const SV = {SD_A: ['A'], SD_B: ['B'], SD_C: ['C'], SD_tout: ['C', 'B', 'A'], SD_BC: ['C', 'B']};
+  for (const v in SV) { trades[v] = []; busy[v] = 0; }
+  const done = {}; for (const v in SV) done[v] = new Set();
+  const c0 = Math.max(600, idxAt(B, G[320].t));
+  for (let c = c0; c < N - 1; c++) {
+    const free = Object.keys(SV).filter(v => busy[v] <= c); if (!free.length) continue;
+    const T = B[c].t + 900, f = idxAt(G, T); const ht = htf(f); if (!ht) continue;
+    const mjH = recent(MJH, 10, c, c - 399), mjL = recent(MJL, 10, c, c - 399);
+    let tr = 0; if (mjH.length >= 2 && mjL.length >= 2) { const cl = B[c].c; tr = cl < B[mjL[0]].l ? -1 : cl > B[mjH[0]].h ? 1 : (B[mjH[0]].h < B[mjH[1]].h && B[mjL[0]].l < B[mjL[1]].l) ? -1 : (B[mjH[0]].h >= B[mjH[1]].h && B[mjL[0]].l >= B[mjL[1]].l) ? 1 : 0; }
+    const allowed = d => ht === d && (tr === 0 || tr === d);
+    const atr = A[c]; let Z = null; const zs = () => Z || (Z = zones(c));
+    const cand = {};
+    /* A */
+    cand.A = () => { for (const z of zs()) { if (z.status !== 0 || z.supply) continue; if (!allowed(1)) return null;
+      const e = z.hi, sl = z.lo - 0.5 * atr; if (e >= B[c].c) continue; const tp = target(1, e, sl, c, mjH, mjL); if (!tp) continue;
+      return {key: 'A' + z.t0, dir: 1, e, sl, tp, limit: true}; } return null; };
+    /* B */
+    cand.B = () => { const mnH = recent(MNH, 3, c, c - 399), mnL = recent(MNL, 3, c, c - 399);
+      if (mnH.length >= 2 && mnL.length && allowed(-1)) { const mh = mnH[0], pmh = mnH[1];
+        if (B[mh].h < B[pmh].h && hiSince(mh, c) <= B[mh].h) { const ml = mnL.find(i => i < mh && i > pmh);
+          if (ml != null && B[c].c < B[ml].l && B[c - 1].c >= B[ml].l) { const e = B[c].c, sl = B[mh].h + 0.5 * atr, tp = target(-1, e, sl, c, mjH, mjL); if (tp) return {key: 'B' + B[ml].t, dir: -1, e, sl, tp}; } } }
+      if (mnL.length >= 2 && mnH.length && allowed(1)) { const ml = mnL[0], pml = mnL[1];
+        if (B[ml].l > B[pml].l && loSince(ml, c) >= B[ml].l) { const mh = mnH.find(i => i < ml && i > pml);
+          if (mh != null && B[c].c > B[mh].h && B[c - 1].c <= B[mh].h) { const e = B[c].c, sl = B[ml].l - 0.5 * atr, tp = target(1, e, sl, c, mjH, mjL); if (tp) return {key: 'B' + B[mh].t, dir: 1, e, sl, tp}; } } }
+      return null; };
+    /* C */
+    cand.C = () => { const q = B[c]; for (const z of zs()) { if (z.status >= 2 || z.e > c - 1) continue; const d = z.supply ? -1 : 1; if (!allowed(d)) continue;
+      let e, sl; if (d < 0) { if (q.h < z.hi + 0.1 * atr || q.c >= z.hi || q.c >= q.o) continue; e = q.c; sl = q.h + 0.15 * atr; }
+      else { if (q.l > z.lo - 0.1 * atr || q.c <= z.lo || q.c <= q.o) continue; e = q.c; sl = q.l - 0.15 * atr; }
+      const tp = target(d, e, sl, c, mjH, mjL); if (!tp) continue; return {key: 'C' + z.t0, dir: d, e, sl, tp}; } return null; };
+    const got = {};
+    for (const v of free) { for (const k of SV[v]) { if (!(k in got)) got[k] = cand[k](); const sg = got[k]; if (!sg || done[v].has(sg.key)) continue;
+      done[v].add(sg.key); const res = run(sg, c); trades[v].push({dir: sg.dir, t: B[c].t, st: res.st, r: Math.round(res.r * 100) / 100, s: k}); busy[v] = res.k + 1; break; } }
+  }
+}
+sdzRun();
 const statsOf = list => { const done = list.filter(t => ['tp', 'be', 'sl', 'closed'].includes(t.st)), sum = done.reduce((a, t) => a + t.r, 0), wins = done.filter(t => t.r > 0).length;
   let peak = 0, cum = 0, dd = 0; for (const t of done) { cum += t.r; peak = Math.max(peak, cum); dd = Math.min(dd, cum - peak); }
   return {signals: list.length, filled: done.length, wins, winRate: done.length ? Math.round(wins / done.length * 1000) / 10 : null, sumR: Math.round(sum * 100) / 100, avgR: done.length ? Math.round(sum / done.length * 100) / 100 : null, maxDD: Math.round(dd * 100) / 100,
     tp: done.filter(t => t.st === 'tp').length, sl: done.filter(t => t.st === 'sl').length}; };
 const stats = {sym: SYM, from: H.M15[0] && H.M15[0].t, to: H.M15.at(-1) && H.M15.at(-1).t, v: {}};
 const mid = H.M15.length ? (H.M15[0].t + H.M15.at(-1).t) / 2 : 0;
-for (const v in VARIANTS) { stats.v[v] = statsOf(trades[v]); stats.v[v].h1 = statsOf(trades[v].filter(t => t.t < mid)).sumR; stats.v[v].h2 = statsOf(trades[v].filter(t => t.t >= mid)).sumR; }
+for (const v in trades) { stats.v[v] = statsOf(trades[v]); stats.v[v].h1 = statsOf(trades[v].filter(t => t.t < mid)).sumR; stats.v[v].h2 = statsOf(trades[v].filter(t => t.t >= mid)).sumR; }
 console.log('STATS', JSON.stringify(stats));
 writeFileSync(`bt-${SYM}.json`, JSON.stringify({stats, trades}));

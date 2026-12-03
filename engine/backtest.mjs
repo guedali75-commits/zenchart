@@ -20,13 +20,12 @@ for (const s of act.active_symbols || []) { const code = s.underlying_symbol || 
 /* historique complet par pages de 5000 bougies, en remontant le temps */
 async function history(tf){
   let end = 'latest', all = [];
-  for (let page = 0; page < 12; page++) {
+  for (let page = 0; page < 40; page++) {
     const m = await req({ticks_history: SYM, count: 5000, end, style: 'candles', granularity: tf});
     if (m.error || !m.candles || !m.candles.length) break;
     const b = toBars(m.candles).filter(x => !all.length || x.t < all[0].t);
     if (!b.length) break;
     all = b.concat(all); end = all[0].t - 1;
-    if (m.candles.length < 4900) break;
   }
   return all;
 }
@@ -35,7 +34,7 @@ for (const [n, tf] of [['D1', 86400], ['H4', 14400], ['H1', 3600], ['M15', 900]]
 for (const k in H) H[k] = await H[k];
 ws.close();
 const TF = {D1: 86400, H4: 14400, H1: 3600, M15: 900};
-console.log(SYM, Object.entries(H).map(([k, v]) => `${k}:${v.length}`).join(' '),
+console.log('HIST', SYM, Object.entries(H).map(([k, v]) => `${k}:${v.length}`).join(' '),
   H.M15.length ? `du ${new Date(H.M15[0].t * 1000).toISOString().slice(0, 10)} au ${new Date(H.M15.at(-1).t * 1000).toISOString().slice(0, 10)}` : '');
 
 /* index de la dernière bougie ouverte à l'instant T (elle est « en formation », smc() l'ignore) */

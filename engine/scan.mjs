@@ -51,7 +51,7 @@ for (const sym of MARKETS) {
   console.log(sym.padEnd(10), Object.keys(R).join(','), '→', st.dir ? st.txt : st.short || st.txt);
   if (!st.dir || !R.M15) continue;
   db.signals.push({id: `${sym}:${R.M15.last.t}`, sym, name: names[sym] || sym, dir: st.dir, e: st.e, sl: st.sl, tp: st.tp, tp1: st.tp1, ext: st.ext, rr: Math.round(st.rr * 100) / 100,
-    txt: st.txt, why: st.why, inval: st.inval, t: R.M15.last.t, issued: now, res: {st: 'pending', r: 0}});
+    rule: st.rule || '', txt: st.txt, why: st.why, inval: st.inval, t: R.M15.last.t, issued: now, res: {st: 'pending', r: 0}});
 }
 
 ws.close();

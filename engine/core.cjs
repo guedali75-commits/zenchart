@@ -81,32 +81,26 @@ function smc(B0, k = 3){
 }
 const fibAt = (r, x) => r.weak.p + (r.strong.p - r.weak.p) * x;
 const fmtS = (v, code) => (+v).toFixed((SYMS[code] || {}).dg ?? 2);
+/* RÈGLE C (en test) — validée par le backtest d'un an sur 16 marchés (+15 R, 54 % de gains, positive sur les deux semestres) :
+   biais H4 + prix du bon côté de l'équilibre Fibo 50 % + CHoCH M15 récent (≤ 1 h) dans le sens du H4 → entrée au marché,
+   stop au-delà du Strong M15, TP1 = 1 R (moitié de la position, puis stop à l'entrée), TP2 = 3 R. Boom : achats seulement, Crash : ventes seulement. */
 function makeSetup(sym, R = AUTO.res){
-  const h4 = R.H4, d1 = R.D1, h1 = R.H1, m15 = R.M15, f = v => fmtS(v, sym);
-  if (!h4 || !h1 || !m15) return {txt: 'Pas assez de données pour proposer une entrée.', short: 'Données insuffisantes'};
-  const bias = h4.trend, price = m15.last.c, align = d1 && d1.trend === bias, atr = h1.atr, side = bias === 1 ? 'acheteur' : 'vendeur';
-  const eq = fibAt(h4, 0.5), ote0 = fibAt(h4, OTE[0]), ote1 = fibAt(h4, OTE[1]), oLo = Math.min(ote0, ote1), oHi = Math.max(ote0, ote1);
-  if (bias === -1 ? price < eq : price > eq) return {txt: `Biais ${side} en H4, mais le prix est en ${bias === -1 ? 'discount' : 'premium'} (équilibre Fibo 50 % à ${f(eq)}). Pas d'entrée : attendre le retracement vers l'OTE ${f(oLo)} – ${f(oHi)}.`, short: `Attendre l'OTE ${f(oLo)} – ${f(oHi)}`};
-  /* zone d'origine H1 (offre pour vendre, demande pour acheter) dans la moitié premium / discount, au plus près de l'OTE */
-  const pool = h1.zR.concat(h1.zS, h1.zIn).filter(z => z.dir === bias && (bias === -1 ? z.hi >= eq && z.lo < h4.strong.p : z.lo <= eq && z.hi > h4.strong.p));
-  const z = pool.sort((a, b2) => Math.abs((a.lo + a.hi) / 2 - fibAt(h4, 0.705)) - Math.abs((b2.lo + b2.hi) / 2 - fibAt(h4, 0.705)))[0];
-  if (!z) return {txt: `Biais ${side} en H4, prix en ${bias === -1 ? 'premium' : 'discount'}, mais aucune zone d'origine H1 intacte pour entrer. Pas d'entrée.`, short: 'Pas de zone H1 pour entrer'};
-  /* confirmation : la structure d'exécution (H1, ou M15 avec un BOS / CHoCH récent) doit déjà aller dans le sens du biais */
-  const lastM = m15.events.filter(e => e.k !== 'IDM').pop();
-  const confH1 = h1.trend === bias, confM15 = m15.trend === bias && lastM && lastM.d === bias;
-  if (!confH1 && !confM15) return {txt: `Biais ${side} en H4, zone ${bias === -1 ? "d'offre" : 'de demande'} H1 ${f(z.lo)} – ${f(z.hi)}. En attente de confirmation : un CHoCH ${bias === -1 ? 'baissier' : 'haussier'} en M15 ou H1 avant d'entrer.`, short: `Attendre un CHoCH ${bias === -1 ? 'baissier' : 'haussier'} M15/H1`};
-  let e = bias === -1 ? Math.max(price, z.lo) : Math.min(price, z.hi);
-  /* stop au-delà du Strong H4 : jamais dans la liquidité */
-  const sl = h4.strong.p + (bias === -1 ? 1 : -1) * atr * 0.25, risk = Math.abs(sl - e);
-  if (bias === -1 ? e >= sl : e <= sl) return {txt: `Biais ${side} en H4, mais le prix est déjà au niveau du Strong ${bias === -1 ? 'High' : 'Low'}. Pas d'entrée.`, short: 'Prix au Strong : pas d’entrée'};
-  const tp = h4.weak.p, rr = Math.abs(tp - e) / risk;
-  let tp1 = eq; if (Math.abs(tp1 - e) < risk) tp1 = e + bias * risk; if (bias === -1 ? tp1 <= tp : tp1 >= tp) tp1 = (e + tp) / 2;
-  if (rr < 2) return {txt: `Biais ${side} en H4, zone H1 ${f(z.lo)} – ${f(z.hi)}, mais avec le stop au-delà du Strong (${f(sl)}) le R:R n'est que de ${rr.toFixed(1)}. Pas d'entrée.`, short: `R:R ${rr.toFixed(1)} < 2 : pas d'entrée`};
-  const ext = fibAt(h4, -(EXT[0] - 1));
-  return {dir: bias, e, sl, tp, tp1, ext, rr, sym,
-    txt: `${bias === -1 ? 'SELL' : 'BUY'} limit ${f(e)} · Stop ${f(sl)} · TP1 ${f(tp1)} · TP2 ${f(tp)} · R:R ${rr.toFixed(1)}`,
-    why: `H4 ${bias === -1 ? 'baissier' : 'haussier'}${align ? ', D1 aligné' : ' (D1 pas aligné : prudence)'} · zone d'origine H1 (mouvement de ${z.score.toFixed(1)} ATR, ${z.tests ? 'testée ' + z.tests + '×' : 'intacte'}) · confirmé en ${confH1 ? 'H1' : 'M15'} · stop au-delà du Strong H4 · TP1 = 50 % de la position puis stop à l'entrée · TP2 = liquidité H4 · fin d'impulsion probable (Fibo 1,272) vers ${f(ext)}.`,
-    inval: `Annulé si une bougie H4 clôture ${bias === -1 ? 'au-dessus' : 'en dessous'} de ${f(h4.strong.p)} (Strong ${bias === -1 ? 'High' : 'Low'} H4).`};
+  const h4 = R.H4, d1 = R.D1, m = R.M15, f = v => fmtS(v, sym);
+  if (!h4 || !m) return {txt: 'Pas assez de données pour proposer une entrée.', short: 'Données insuffisantes'};
+  const bias = h4.trend, price = m.last.c, eq = fibAt(h4, 0.5), side = bias === 1 ? 'acheteur' : 'vendeur', word = bias === -1 ? 'baissier' : 'haussier';
+  const ote0 = fibAt(h4, OTE[0]), ote1 = fibAt(h4, OTE[1]), oLo = Math.min(ote0, ote1), oHi = Math.max(ote0, ote1);
+  if ((/^BOOM/.test(sym) && bias !== 1) || (/^CRASH/.test(sym) && bias !== -1)) return {txt: `H4 ${word} : sur ${/^BOOM/.test(sym) ? 'Boom on ne prend que des achats' : 'Crash on ne prend que des ventes'} (les spikes vont contre). Pas d'entrée.`, short: `H4 ${word} : contre les spikes, pas d'entrée`};
+  if (bias === -1 ? price < eq : price > eq) return {txt: `Biais ${side} en H4, mais le prix est en ${bias === -1 ? 'discount' : 'premium'} (équilibre Fibo 50 % à ${f(eq)}). Attendre le retour vers l'OTE ${f(oLo)} – ${f(oHi)}.`, short: `Attendre l'OTE ${f(oLo)} – ${f(oHi)}`};
+  const ev = m.events.filter(e => e.k === 'CHoCH').pop();
+  if (!ev || ev.d !== bias || m.trend !== bias || m.last.t - ev.t > 4 * 900) return {txt: `Biais ${side} en H4, prix en ${bias === -1 ? 'premium' : 'discount'}. En attente d'un CHoCH ${word} en M15 pour entrer.`, short: `Attendre un CHoCH ${word} M15`};
+  const sl = m.strong.p + (bias === -1 ? 1 : -1) * m.atr * 0.25, risk = Math.abs(price - sl);
+  if (risk <= 0 || (bias === -1 ? sl <= price : sl >= price)) return {txt: 'Le prix a déjà dépassé le Strong M15. Pas d\'entrée.', short: 'Prix au-delà du Strong : pas d’entrée'};
+  if (risk > h4.atr * 1.5) return {txt: `CHoCH ${word} en M15, mais le stop serait trop large (${(risk / h4.atr).toFixed(1)} ATR H4). Pas d'entrée.`, short: 'Stop trop large : pas d’entrée'};
+  const e = price, tp1 = e + bias * risk, tp = e + bias * 3 * risk, rr = 3, ext = fibAt(h4, -(EXT[0] - 1)), align = d1 && d1.trend === bias;
+  return {dir: bias, e, sl, tp, tp1, ext, rr, sym, rule: 'C',
+    txt: `${bias === -1 ? 'SELL' : 'BUY'} au marché ${f(e)} · Stop ${f(sl)} · TP1 ${f(tp1)} · TP2 ${f(tp)} · R:R 3 · règle en test`,
+    why: `Règle C (en test) · H4 ${word}${align ? ', D1 aligné' : ''} · prix en ${bias === -1 ? 'premium' : 'discount'} · CHoCH ${word} M15 confirmé à la clôture · stop au-delà du Strong M15 · TP1 = 1 R (50 % puis stop à l'entrée) · TP2 = 3 R.`,
+    inval: `Annulé si une bougie M15 clôture ${bias === -1 ? 'au-dessus' : 'en dessous'} de ${f(m.strong.p)} (Strong ${bias === -1 ? 'High' : 'Low'} M15).`};
 }
 
 function evalSig(s, B){

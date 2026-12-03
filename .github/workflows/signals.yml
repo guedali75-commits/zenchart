@@ -1,7 +1,9 @@
 name: Signaux ZenChart
+# GitHub ne déclenche ses tâches planifiées qu'avec beaucoup de retard : une seule exécution reste donc
+# active près de 6 h et analyse les marchés toutes les 15 minutes (2 min après chaque clôture M15).
 on:
   schedule:
-    - cron: '7,22,37,52 * * * *'
+    - cron: '7 */2 * * *'
   workflow_dispatch:
 permissions:
   contents: write
@@ -11,16 +13,23 @@ concurrency:
 jobs:
   scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 355
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node engine/scan.mjs
-      - name: Enregistrer les signaux
+      - name: Analyse toutes les 15 minutes
         run: |
           git config user.name "zenchart-bot"
           git config user.email "zenchart-bot@users.noreply.github.com"
-          git add data/signals.json
-          git diff --cached --quiet || (git commit -m "Signaux : mise à jour" && git pull --rebase && git push)
+          end=$(( $(date +%s) + 340*60 ))
+          while [ $(date +%s) -lt $end ]; do
+            git pull -q --rebase origin main || true
+            timeout 8m node engine/scan.mjs || echo "analyse en échec, nouvel essai au prochain quart d'heure"
+            git add data/signals.json
+            git diff --cached --quiet || (git commit -qm "Signaux : mise à jour" && (git push -q || (git pull -q --rebase origin main && git push -q)))
+            now=$(date +%s); next=$(( (now/900 + 1)*900 + 120 ))
+            [ $next -ge $end ] && break
+            sleep $(( next - now ))
+          done

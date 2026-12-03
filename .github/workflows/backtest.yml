@@ -1,0 +1,47 @@
+name: Backtest ZenChart
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        sym: [frxXAUUSD, frxEURUSD, frxGBPUSD, frxUSDJPY, OTC_SPC, OTC_NDX, OTC_DJI, R_10, R_75, 1HZ10V, 1HZ75V, BOOM1000, CRASH1000, R_25, stpRNG, cryBTCUSD]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node engine/backtest.mjs
+        env:
+          SYM: ${{ matrix.sym }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bt-${{ matrix.sym }}
+          path: bt-${{ matrix.sym }}.json
+  merge:
+    needs: run
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: bt
+          merge-multiple: true
+      - name: Rassembler les résultats
+        run: |
+          node -e '
+            const fs=require("fs"); const files=fs.readdirSync("bt"); const out={updated:Math.floor(Date.now()/1000), markets:[], trades:[]};
+            for (const f of files) { const d=JSON.parse(fs.readFileSync("bt/"+f)); out.markets.push(d.stats); out.trades.push(...d.trades); }
+            const done=out.trades.filter(t=>["tp","be","sl","closed"].includes(t.st)); const s=done.reduce((a,t)=>a+t.r,0);
+            out.total={signals:out.trades.length, filled:done.length, wins:done.filter(t=>t.r>0).length, sumR:Math.round(s*100)/100, avgR:done.length?Math.round(s/done.length*100)/100:null};
+            fs.writeFileSync("data/backtest.json", JSON.stringify(out));
+            console.log(JSON.stringify(out.total)); for (const m of out.markets.sort((a,b)=>b.sumR-a.sumR)) console.log(JSON.stringify(m));'
+      - run: |
+          git config user.name "zenchart-bot"; git config user.email "zenchart-bot@users.noreply.github.com"
+          git add data/backtest.json
+          git diff --cached --quiet || (git commit -m "Backtest : résultats" && git pull --rebase && git push)

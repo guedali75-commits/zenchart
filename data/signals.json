@@ -17,11 +17,11 @@
    "t": 1796228100,
    "issued": 1796229339,
    "res": {
-    "st": "open",
-    "r": -0.7,
-    "hit1": false
+    "st": "sl",
+    "r": -1
    },
-   "n": "open"
+   "n": "sl",
+   "final": true
   },
   {
    "id": "OTC_DJI:1796283000",
@@ -65,7 +65,7 @@
    "issued": 1796299320,
    "res": {
     "st": "open",
-    "r": 0.25,
+    "r": 0.17,
     "hit1": false
    },
    "n": "open"
@@ -98,9 +98,9 @@
  ],
  "stats": {
   "n": 4,
-  "done": 1,
+  "done": 2,
   "wins": 0,
-  "sumR": -1
+  "sumR": -2
  },
- "updated": 1796326321
+ "updated": 1796327221
 }

@@ -81,10 +81,58 @@ function smc(B0, k = 3){
 }
 const fibAt = (r, x) => r.weak.p + (r.strong.p - r.weak.p) * x;
 const fmtS = (v, code) => (+v).toFixed((SYMS[code] || {}).dg ?? 2);
+/* RÈGLE BrokenZones H4 (en test) — reprise du robot MT5 BrokenZones_H4_EA v1.60 (mode « pas de retour », filtre ER D1).
+   Backtest d'un an sur les données Deriv : +51 R sur 165 trades, 11 marchés sur 16 positifs, positive sur les deux semestres.
+   B = bougies H4, D = bougies D1 (la dernière de chaque tableau est en formation), price = dernier prix clôturé M15, now = heure actuelle. */
+const BZ_LIFE = 200 * 14400, BZ_ER = 0.30;
+function brokenZone(B, D, price, now){
+  const n = B.length; if (n < 330 || !D || D.length < 22) return {short: 'Données insuffisantes'};
+  /* filtre anti-range : Efficiency Ratio des 20 dernières clôtures D1 */
+  const di = D.length - 2; let path = 0; for (let q = di - 19; q <= di; q++) path += Math.abs(D[q].c - D[q - 1].c);
+  const er = path ? Math.abs(D[di].c - D[di - 20].c) / path : 0;
+  if (er < BZ_ER) return {short: `Marché sans direction (ER D1 ${er.toFixed(2)})`, er};
+  const i = n - 1, k = i - 1, j = i - 2, S = 3;
+  if (now - B[i].t > 3600) return {short: 'Attendre la prochaine clôture H4', er};
+  const isH = q => { for (let m = 1; m <= S; m++) if (!(B[q].h > B[q - m].h && B[q].h >= B[q + m].h)) return false; return true; };
+  const isL = q => { for (let m = 1; m <= S; m++) if (!(B[q].l < B[q - m].l && B[q].l <= B[q + m].l)) return false; return true; };
+  const ph = [], pl = []; for (let q = Math.max(S, j - 300); q <= j - S - 1; q++) { if (isH(q)) ph.push(q); if (isL(q)) pl.push(q); }
+  for (const dir of [-1, 1]) {
+    const piv = dir === -1 ? pl : ph, opp = dir === -1 ? ph : pl;
+    const oc = opp.filter(q => q + S <= j); if (oc.length < 2) continue;
+    const a1 = oc.at(-1), a0 = oc.at(-2);
+    if (dir === -1 ? !(B[a1].h < B[a0].h) : !(B[a1].l > B[a0].l)) continue;      /* sommets descendants / creux montants */
+    for (const q of piv) {
+      const L = dir === -1 ? B[q].l : B[q].h;
+      if (dir * (B[j].c - L) <= 0) continue;
+      let before = false; for (let b = q + S + 1; b < j; b++) if (dir * (B[b].c - L) > 0) { before = true; break; }
+      if (before) continue;
+      if (dir === -1 ? B[k].h >= L : B[k].l <= L) return {short: 'Cassure H4 retestée : signal annulé', er};
+      if (dir * (price - L) <= 0) return {short: 'Prix revenu sur le niveau cassé', er};
+      let tr = 0; for (let m = j - 13; m <= j; m++) tr += Math.max(B[m].h, B[m - 1].c) - Math.min(B[m].l, B[m - 1].c);
+      const a = tr / 14, e = price; let sl = L - dir * 0.05 * a; if (dir * (e - sl) < 0.3 * a) sl = e - dir * 0.3 * a;
+      const risk = Math.abs(e - sl);
+      return {dir, e, sl, tp: e + dir * 3 * risk, tp1: null, rr: 3, L, er, tPiv: B[q].t};
+    }
+  }
+  return {short: 'Pas de cassure H4 dans la tendance', er};
+}
+function setupBZ(sym, R){
+  const f = v => fmtS(v, sym), b = R._b || {}, m = R.M15;
+  if (!b.H4 || !m) return {txt: 'Pas assez de données pour proposer une entrée.', short: 'Données insuffisantes'};
+  const z = brokenZone(b.H4, b.D1, m.last.c, m.last.t + 900);
+  if (!z.dir) return {txt: `Règle BrokenZones H4 : ${z.short}${z.er != null && !/ER D1/.test(z.short) ? ` · ER D1 ${z.er.toFixed(2)}` : ''}.`, short: z.short};
+  const dir = z.dir;
+  return {dir, e: z.e, sl: z.sl, tp: z.tp, tp1: null, rr: 3, sym, rule: 'BZ', life: BZ_LIFE,
+    txt: `${dir === -1 ? 'SELL' : 'BUY'} au marché ${f(z.e)} · Stop ${f(z.sl)} · TP ${f(z.tp)} · R:R 3 · règle en test`,
+    why: `Règle BrokenZones H4 (en test) · ${dir === -1 ? 'creux' : 'sommet'} H4 de ${f(z.L)} cassé en clôture dans le sens de la tendance (${dir === -1 ? 'sommets descendants' : 'creux montants'}) · la bougie H4 suivante n'est pas revenue sur le niveau · marché directionnel (ER D1 ${z.er.toFixed(2)}) · stop derrière le niveau cassé · objectif 3 R.`,
+    inval: `Annulé si le prix revient ${dir === -1 ? 'au-dessus' : 'en dessous'} de ${f(z.sl)} · durée max ≈ 33 jours.`};
+}
+const ruleOf = sym => /^(BOOM|CRASH)/.test(sym) ? 'C' : 'BZ';
 /* RÈGLE C (en test) — validée par le backtest d'un an sur 16 marchés (+15 R, 54 % de gains, positive sur les deux semestres) :
    biais H4 + prix du bon côté de l'équilibre Fibo 50 % + CHoCH M15 récent (≤ 1 h) dans le sens du H4 → entrée au marché,
    stop au-delà du Strong M15, TP1 = 1 R (moitié de la position, puis stop à l'entrée), TP2 = 3 R. Boom : achats seulement, Crash : ventes seulement. */
 function makeSetup(sym, R = AUTO.res){
+  if (ruleOf(sym) === 'BZ') return setupBZ(sym, R);
   const h4 = R.H4, d1 = R.D1, m = R.M15, f = v => fmtS(v, sym);
   if (!h4 || !m) return {txt: 'Pas assez de données pour proposer une entrée.', short: 'Données insuffisantes'};
   const bias = h4.trend, price = m.last.c, eq = fibAt(h4, 0.5), side = bias === 1 ? 'acheteur' : 'vendeur', word = bias === -1 ? 'baissier' : 'haussier';
@@ -104,7 +152,7 @@ function makeSetup(sym, R = AUTO.res){
 }
 
 function evalSig(s, B){
-  const long = s.dir === 1, e = s.e, sl = s.sl, tp = s.tp, risk = Math.abs(e - sl) || 1e-12, end = s.t + SIG_LIFE;
+  const long = s.dir === 1, e = s.e, sl = s.sl, tp = s.tp, risk = Math.abs(e - sl) || 1e-12, end = s.t + (s.life || SIG_LIFE);
   const R1 = s.tp1 ? Math.abs(s.tp1 - e) / risk : 0, R2 = Math.abs(tp - e) / risk, now = Math.floor(Date.now() / 1000);
   const f = B.findIndex(b => b.t > s.t && b.t <= end && b.l <= e && b.h >= e);
   if (f < 0) return {st: now > end ? 'expired' : 'pending', r: 0};
@@ -118,4 +166,4 @@ function evalSig(s, B){
   const cur = (long ? B[last].c - e : e - B[last].c) / risk, r = hit1 ? 0.5 * R1 + 0.5 * cur : cur;
   return {st: now > end ? 'closed' : 'open', r, hit1};
 }
-module.exports = {smc, makeSetup, evalSig, toBars, SYMS, SIG_LIFE};
+module.exports = {smc, makeSetup, evalSig, toBars, SYMS, SIG_LIFE, brokenZone, BZ_LIFE};

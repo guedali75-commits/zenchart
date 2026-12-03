@@ -5,7 +5,7 @@
    Usage : SYM=frxXAUUSD node engine/backtest.mjs  → écrit bt-<SYM>.json */
 import {createRequire} from 'node:module';
 import {writeFileSync} from 'node:fs';
-const {smc, makeSetup, toBars, SYMS, SIG_LIFE} = createRequire(import.meta.url)('./core.cjs');
+const {smc, makeSetup, toBars, SYMS, SIG_LIFE, brokenZone: bzCore, BZ_LIFE: BZL} = createRequire(import.meta.url)('./core.cjs');
 
 const SYM = process.env.SYM;
 const ws = new WebSocket('wss://api.derivws.com/trading/v1/options/ws/public');
@@ -135,6 +135,8 @@ const VARIANTS = {
   BZ_brut:     {life: BZ_LIFE, f: (R, st, T) => brokenZone(T)},
   BZ:          {life: BZ_LIFE, f: (R, st, T) => brokenZone(T, {er: 0.30})},
   BZ_er40:     {life: BZ_LIFE, f: (R, st, T) => brokenZone(T, {er: 0.40})},
+  BZ_site:     {life: BZL, f: (R, st, T) => { const i = idxAt(H.H4, T), d = idxAt(H.D1, T); if (i < 400 || d < 30) return null;
+    const z = bzCore(H.H4.slice(i - 399, i + 1), H.D1.slice(d - 29, d + 1), R.M15.last.c, T); return z.dir ? z : null; }},
 };
 const trades = {}; const busy = {}; for (const v in VARIANTS) { trades[v] = []; busy[v] = 0; }
 if (H.M15.length > 1000 && H.H4.length > 100) {

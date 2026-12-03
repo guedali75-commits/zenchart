@@ -31,7 +31,7 @@ const now = Math.floor(Date.now() / 1000);
 /* 1. suivi des signaux en cours */
 for (const s of db.signals) {
   if (s.final) continue;
-  const m = await req({ticks_history: s.sym, start: s.t, end: Math.min(s.t + SIG_LIFE, now), style: 'candles', granularity: 900, count: 5000});
+  const m = await req({ticks_history: s.sym, start: s.t, end: Math.min(s.t + (s.life || SIG_LIFE), now), style: 'candles', granularity: 900, count: 5000});
   if (m.error) continue;
   s.res = evalSig(s, toBars(m.candles));
   s.res.r = Math.round(s.res.r * 100) / 100;
@@ -45,13 +45,13 @@ for (const sym of MARKETS) {
   const R = {};
   for (const [name, tf] of TFS) {
     const m = await req({ticks_history: sym, count: 600, end: 'latest', style: 'candles', granularity: tf});
-    if (!m.error) { const r = smc(toBars(m.candles)); if (r) R[name] = r; }
+    if (!m.error) { const bars = toBars(m.candles), r = smc(bars); if (r) R[name] = r; if (name === 'H4' || name === 'D1') { R._b = R._b || {}; R._b[name] = bars; } }
   }
   const st = makeSetup(sym, R);
   console.log(sym.padEnd(10), Object.keys(R).join(','), '→', st.dir ? st.txt : st.short || st.txt);
   if (!st.dir || !R.M15) continue;
   db.signals.push({id: `${sym}:${R.M15.last.t}`, sym, name: names[sym] || sym, dir: st.dir, e: st.e, sl: st.sl, tp: st.tp, tp1: st.tp1, ext: st.ext, rr: Math.round(st.rr * 100) / 100,
-    rule: st.rule || '', txt: st.txt, why: st.why, inval: st.inval, t: R.M15.last.t, issued: now, res: {st: 'pending', r: 0}});
+    rule: st.rule || '', life: st.life || SIG_LIFE, txt: st.txt, why: st.why, inval: st.inval, t: R.M15.last.t, issued: now, res: {st: 'pending', r: 0}});
 }
 
 ws.close();

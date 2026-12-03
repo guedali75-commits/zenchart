@@ -18,7 +18,7 @@
    "issued": 1796229339,
    "res": {
     "st": "open",
-    "r": -0.64,
+    "r": -0.5,
     "hit1": false
    },
    "n": "open"
@@ -44,13 +44,37 @@
     "r": 0
    },
    "n": "pending"
+  },
+  {
+   "id": "cryBTCUSD:1796298300",
+   "sym": "cryBTCUSD",
+   "name": "BTC/USD",
+   "dir": -1,
+   "e": 52475.241,
+   "sl": 57323.34191785714,
+   "tp": 37930.93824642858,
+   "tp1": null,
+   "rr": 3,
+   "rule": "BZ",
+   "life": 2880000,
+   "be": 0,
+   "txt": "SELL au marché 52475.241 · Stop 57323.342 · TP 37930.938 · R:R 3 · règle en test",
+   "why": "Règle BrokenZones H4 (en test) · creux H4 de 57268.132 cassé en clôture dans le sens de la tendance (sommets descendants) · la bougie H4 suivante n'est pas revenue sur le niveau · marché directionnel (ER D1 0.55) · stop derrière le niveau cassé · objectif 3 R.",
+   "inval": "Annulé si le prix revient au-dessus de 57323.342 · durée max ≈ 33 jours.",
+   "t": 1796298300,
+   "issued": 1796299320,
+   "res": {
+    "st": "pending",
+    "r": 0
+   },
+   "n": "pending"
   }
  ],
  "stats": {
-  "n": 2,
+  "n": 3,
   "done": 0,
   "wins": 0,
   "sumR": 0
  },
- "updated": 1796298421
+ "updated": 1796299320
 }

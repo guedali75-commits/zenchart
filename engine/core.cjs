@@ -169,22 +169,23 @@ function sdzCont(M, G){
 }
 function setupSDB(sym, R){
   const f = v => fmtS(v, sym), b = R._b || {};
-  if (!b.M15 || !b.H4) return null;
-  const z = sdzCont(b.M15, b.H4); if (!z.dir) return null;
+  if (!b.M15 || !b.H4) return {txt: 'Pas assez de données pour proposer une entrée.', short: 'Données insuffisantes'};
+  const z = sdzCont(b.M15, b.H4); if (!z.dir) return {txt: `Continuation M15 : ${z.short}.`, short: z.short};
   const d = z.dir, risk = Math.abs(z.e - z.sl), rr = Math.abs(z.tp - z.e) / risk;
   return {dir: d, e: z.e, sl: z.sl, tp: z.tp, tp1: null, be: 1.5, rr, sym, rule: 'SDB', life: SDB_LIFE,
     txt: `${d === -1 ? 'SELL' : 'BUY'} au marché ${f(z.e)} · Stop ${f(z.sl)} · TP ${f(z.tp)} · R:R ${rr.toFixed(1)} · règle en test`,
     why: `Continuation M15 (en test, robot FUSION BOS) · H4 ${d === -1 ? 'baissier' : 'haussier'} · ${d === -1 ? 'sommet plus bas' : 'creux plus haut'} (${f(z.swing)}) puis clôture ${d === -1 ? 'sous le creux' : 'au-dessus du sommet'} mineur ${f(z.lvl)} · stop 0,5 ATR derrière le swing · TP au prochain swing majeur M15 · stop remonté à l'entrée à 1,5 R.`,
     inval: `Annulé si le prix revient ${d === -1 ? 'au-dessus' : 'en dessous'} de ${f(z.sl)} · durée max 10 jours.`};
 }
-const ruleOf = sym => /^(BOOM|CRASH)/.test(sym) ? 'C' : 'BZ';
-const EXTRA = {frxXAUUSD: [setupSDB]};   /* règles supplémentaires par marché */
+const ruleOf = sym => /^CRASH/.test(sym) ? 'C' : /^BOOM/.test(sym) ? 'SDB' : 'BZ';
+const EXTRA = {frxXAUUSD: [setupSDB], stpRNG: [setupSDB]};   /* continuation M15 en plus de BrokenZones */   /* règles supplémentaires par marché */
 /* RÈGLE C (en test) — validée par le backtest d'un an sur 16 marchés (+15 R, 54 % de gains, positive sur les deux semestres) :
    biais H4 + prix du bon côté de l'équilibre Fibo 50 % + CHoCH M15 récent (≤ 1 h) dans le sens du H4 → entrée au marché,
    stop au-delà du Strong M15, TP1 = 1 R (moitié de la position, puis stop à l'entrée), TP2 = 3 R. Boom : achats seulement, Crash : ventes seulement. */
 function makeSetup(sym, R = AUTO.res){
+  if (ruleOf(sym) === 'SDB') return setupSDB(sym, R);
   if (ruleOf(sym) === 'BZ') { const st = setupBZ(sym, R); if (st.dir) return st;
-    for (const g of EXTRA[sym] || []) { const x = g(sym, R); if (x) return x; }
+    for (const g of EXTRA[sym] || []) { const x = g(sym, R); if (x.dir) return x; }
     return st; }
   const h4 = R.H4, d1 = R.D1, m = R.M15, f = v => fmtS(v, sym);
   if (!h4 || !m) return {txt: 'Pas assez de données pour proposer une entrée.', short: 'Données insuffisantes'};

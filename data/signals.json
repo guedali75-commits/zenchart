@@ -18,17 +18,39 @@
    "issued": 1796229339,
    "res": {
     "st": "open",
-    "r": -0.31,
+    "r": 0.32,
     "hit1": false
    },
    "n": "open"
+  },
+  {
+   "id": "OTC_DJI:1796283000",
+   "sym": "OTC_DJI",
+   "name": "Wall Street 30",
+   "dir": -1,
+   "e": 52006.99835193036,
+   "sl": 53811.57568669568,
+   "tp": 48003.8,
+   "tp1": 50202.421017165034,
+   "ext": 46432.823200000006,
+   "rr": 2.22,
+   "txt": "SELL limit 52007.00 · Stop 53811.58 · TP1 50202.42 · TP2 48003.80 · R:R 2.2",
+   "why": "H4 baissier, D1 aligné · zone d'origine H1 (mouvement de 4.5 ATR, intacte) · confirmé en M15 · stop au-delà du Strong H4 · TP1 = 50 % de la position puis stop à l'entrée · TP2 = liquidité H4 · fin d'impulsion probable (Fibo 1,272) vers 46432.82.",
+   "inval": "Annulé si une bougie H4 clôture au-dessus de 53779.45 (Strong High H4).",
+   "t": 1796283000,
+   "issued": 1796284725,
+   "res": {
+    "st": "pending",
+    "r": 0
+   },
+   "n": "pending"
   }
  ],
  "stats": {
-  "n": 1,
+  "n": 2,
   "done": 0,
   "wins": 0,
   "sumR": 0
  },
- "updated": 1796276578
+ "updated": 1796284725
 }

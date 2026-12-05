@@ -40,10 +40,11 @@
    "t": 1796283000,
    "issued": 1796284725,
    "res": {
-    "st": "pending",
+    "st": "expired",
     "r": 0
    },
-   "n": "pending"
+   "n": "expired",
+   "final": true
   },
   {
    "id": "cryBTCUSD:1796298300",
@@ -65,7 +66,7 @@
    "issued": 1796299320,
    "res": {
     "st": "open",
-    "r": 1.56,
+    "r": 1.49,
     "hit1": false
    },
    "n": "open"
@@ -102,5 +103,5 @@
   "wins": 0,
   "sumR": -2
  },
- "updated": 1796455021
+ "updated": 1796455920
 }

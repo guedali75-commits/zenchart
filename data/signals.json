@@ -66,7 +66,7 @@
    "issued": 1796299320,
    "res": {
     "st": "open",
-    "r": 0.94,
+    "r": 0.9,
     "hit1": false
    },
    "n": "open"
@@ -115,11 +115,11 @@
    "t": 1796485500,
    "issued": 1796486521,
    "res": {
-    "st": "open",
-    "r": 2.94,
-    "hit1": false
+    "st": "tp",
+    "r": 3
    },
-   "n": "open"
+   "n": "tp",
+   "final": true
   },
   {
    "id": "BOOM1000:1796497200",
@@ -149,9 +149,9 @@
  ],
  "stats": {
   "n": 6,
-  "done": 3,
-  "wins": 0,
-  "sumR": -2
+  "done": 4,
+  "wins": 1,
+  "sumR": 1
  },
- "updated": 1796667420
+ "updated": 1796668320
 }

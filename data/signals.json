@@ -66,7 +66,7 @@
    "issued": 1796299320,
    "res": {
     "st": "open",
-    "r": 1.01,
+    "r": 1.03,
     "hit1": false
    },
    "n": "open"
@@ -145,13 +145,37 @@
    },
    "n": "be",
    "final": true
+  },
+  {
+   "id": "R_10:1796687100",
+   "sym": "R_10",
+   "name": "Volatility 10 Index",
+   "dir": 1,
+   "e": 5010.528,
+   "sl": 4998.904814285715,
+   "tp": 5045.397557142857,
+   "tp1": null,
+   "rr": 3,
+   "rule": "BZ",
+   "life": 2880000,
+   "be": 0,
+   "txt": "BUY au marché 5010.528 · Stop 4998.905 · TP 5045.398 · R:R 3 · règle en test",
+   "why": "Règle BrokenZones H4 (en test) · sommet H4 de 4999.712 cassé en clôture dans le sens de la tendance (creux montants) · la bougie H4 suivante n'est pas revenue sur le niveau · marché directionnel (ER D1 0.59) · stop derrière le niveau cassé · objectif 3 R.",
+   "inval": "Annulé si le prix revient en dessous de 4998.905 · durée max ≈ 33 jours.",
+   "t": 1796687100,
+   "issued": 1796688120,
+   "res": {
+    "st": "pending",
+    "r": 0
+   },
+   "n": "pending"
   }
  ],
  "stats": {
-  "n": 6,
+  "n": 7,
   "done": 4,
   "wins": 1,
   "sumR": 1
  },
- "updated": 1796687220
+ "updated": 1796688120
 }

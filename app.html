@@ -445,7 +445,7 @@ function renderAutoPanel(){
   el.hidden=!P.auto;if(!P.auto)return;
   const F=Kt.fib||{},o=Kt.setup,bm=Kt.res&&Kt.res._b&&Kt.res._b.M15,px=bm&&bm.length?bm[bm.length-1].c:null,hint=fibHint(F.W1,F.D1,px);
   const cell=L=>!L?"<i>…</i>":L.corr?`<b class="${1===L.dir?"d":"u"}">${1===L.dir?"▼":"▲"} correction ${Math.round(100*fibDepth(L))} %</b>`:`<b class="${1===L.dir?"u":"d"}">${1===L.dir?"▲":"▼"} impulsion</b>`;
-  const sb=o?o.dir?`<small><b>${["👀 À surveiller","⏳ Zone touchée : attente de la cassure M5","✅ Entrée confirmée"][o.ready||0]}</b></small><b class="${1===o.dir?"u":"d"}">${n(o.txt)}</b><small>${n(o.why)}</small><small>${n(o.inval)}</small>`:`<small>${n(o.txt)}</small>`:"<small>Analyse en cours…</small>";
+  const sb=o?o.dir?`<small><b>${["👀 À surveiller","⏳ Zone touchée : attente de la cassure M5","✅ Entrée confirmée"][o.ready||0]}</b></small><b class="${1===o.dir?"u":"d"}">${n(o.txt)}</b><small>${n(o.why)}</small><small>${n(o.inval)}</small>`:`<small><b>${n(o.txt)}</b></small>${o.why?`<small>${n(o.why)}</small>`:""}`:"<small>Analyse en cours…</small>";
   el.innerHTML=`<div class="ah" data-x>Fibonacci fractal · ${n(shortName(Kt.sym||""))}<span>${Kt.open?"▾":"▸"}</span></div>`+(Kt.open?`
     <div class="ag">${Qt.map(([t])=>`<span>${t}</span>${cell(F[t])}`).join("")}</div>
     <div class="as"><small><b>Weekly :</b> ${n(fibContext(F.W1,F.D1))}</small>${hint?`<small><b>⚠ ${n(hint)}</b></small>`:""}${sb}</div>

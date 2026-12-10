@@ -66,7 +66,7 @@
    "issued": 1796299320,
    "res": {
     "st": "open",
-    "r": 1.01,
+    "r": 1.08,
     "hit1": false
    },
    "n": "open"
@@ -195,13 +195,37 @@
    },
    "n": "sl",
    "final": true
+  },
+  {
+   "id": "1HZ75V:1796917500",
+   "sym": "1HZ75V",
+   "name": "Volatility 75 (1s) Index",
+   "dir": -1,
+   "e": 2541.36,
+   "sl": 2580.3480357142853,
+   "tp": 2424.3958928571446,
+   "tp1": null,
+   "rr": 3,
+   "rule": "BZ",
+   "life": 2880000,
+   "be": 0,
+   "txt": "SELL au marché 2541.36 · Stop 2580.35 · TP 2424.40 · R:R 3 · règle en test",
+   "why": "Règle BrokenZones H4 (en test) · creux H4 de 2576.74 cassé en clôture dans le sens de la tendance (sommets descendants) · la bougie H4 suivante n'est pas revenue sur le niveau · marché directionnel (ER D1 0.66) · stop derrière le niveau cassé · objectif 3 R.",
+   "inval": "Annulé si le prix revient au-dessus de 2580.35 · durée max ≈ 33 jours.",
+   "t": 1796917500,
+   "issued": 1796918521,
+   "res": {
+    "st": "pending",
+    "r": 0
+   },
+   "n": "pending"
   }
  ],
  "stats": {
-  "n": 8,
+  "n": 9,
   "done": 6,
   "wins": 1,
   "sumR": -1
  },
- "updated": 1796917621
+ "updated": 1796918521
 }

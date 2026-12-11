@@ -66,7 +66,7 @@
    "issued": 1796299320,
    "res": {
     "st": "open",
-    "r": 1.23,
+    "r": 1.26,
     "hit1": false
    },
    "n": "open"
@@ -220,13 +220,37 @@
    },
    "n": "sl",
    "final": true
+  },
+  {
+   "id": "OTC_DJI:1796975100",
+   "sym": "OTC_DJI",
+   "name": "Wall Street 30",
+   "dir": -1,
+   "e": 48941.85,
+   "sl": 49207.272142857146,
+   "tp": 48145.58357142856,
+   "tp1": null,
+   "rr": 3,
+   "rule": "BZ",
+   "life": 2880000,
+   "be": 0,
+   "txt": "SELL au marché 48941.85 · Stop 49207.27 · TP 48145.58 · R:R 3 · règle en test",
+   "why": "Règle BrokenZones H4 (en test) · creux H4 de 49188.55 cassé en clôture dans le sens de la tendance (sommets descendants) · la bougie H4 suivante n'est pas revenue sur le niveau · marché directionnel (ER D1 0.33) · stop derrière le niveau cassé · objectif 3 R.",
+   "inval": "Annulé si le prix revient au-dessus de 49207.27 · durée max ≈ 33 jours.",
+   "t": 1796975100,
+   "issued": 1796976121,
+   "res": {
+    "st": "pending",
+    "r": 0
+   },
+   "n": "pending"
   }
  ],
  "stats": {
-  "n": 9,
+  "n": 10,
   "done": 7,
   "wins": 1,
   "sumR": -2
  },
- "updated": 1796975221
+ "updated": 1796976121
 }

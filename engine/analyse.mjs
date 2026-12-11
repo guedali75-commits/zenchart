@@ -22,5 +22,5 @@ out.sdb = sdzCont(bars.M15, bars.H4);
 const f = b => [new Date(b.t * 1000).toISOString().slice(5, 16), b.o, b.h, b.l, b.c].join(' ');
 out.lastD1 = bars.D1.slice(-12).map(f); out.lastH4 = bars.H4.slice(-30).map(f); out.lastH1 = bars.H1.slice(-48).map(f); out.lastM15 = bars.M15.slice(-48).map(f);
 console.log('ANALYSE_JSON_START'); console.log(JSON.stringify(out)); console.log('ANALYSE_JSON_END');
-if (process.env.DUMP) { console.log('BARS_JSON_START'); console.log(JSON.stringify(Object.fromEntries(Object.entries(bars).map(([k, v]) => [k, v.map(b => [b.t, b.o, b.h, b.l, b.c])])))); console.log('BARS_JSON_END'); }
+if (process.env.DUMP) for (const [k, v] of Object.entries(bars)) for (let i = 0; i < v.length; i += 40) console.log('BARS ' + k + ' ' + JSON.stringify(v.slice(i, i + 40).map(b => [b.t, b.o, b.h, b.l, b.c])));
 ws.close();

@@ -1,0 +1,23 @@
+name: Export historique
+on: workflow_dispatch
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        sym: [frxXAUUSD, frxEURUSD, frxGBPUSD, frxUSDJPY, OTC_SPC, OTC_NDX, OTC_DJI, R_10, R_75, 1HZ10V, 1HZ75V, BOOM1000, CRASH1000, R_25, stpRNG, cryBTCUSD]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node engine/dump.mjs
+        env:
+          SYM: ${{ matrix.sym }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hist-${{ matrix.sym }}
+          path: hist-${{ matrix.sym }}.json
+          retention-days: 7

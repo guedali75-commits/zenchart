@@ -5,6 +5,9 @@ on:
       sym:
         description: Code Deriv du marché
         default: 1HZ10V
+      dump:
+        description: Afficher toutes les bougies
+        default: ''
 jobs:
   analyse:
     runs-on: ubuntu-latest
@@ -16,3 +19,4 @@ jobs:
       - run: node engine/analyse.mjs
         env:
           SYM: ${{ github.event.inputs.sym }}
+          DUMP: ${{ github.event.inputs.dump }}

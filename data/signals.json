@@ -66,7 +66,7 @@
    "issued": 1796299320,
    "res": {
     "st": "open",
-    "r": 1.17,
+    "r": 1.21,
     "hit1": false
    },
    "n": "open"
@@ -265,10 +265,11 @@
    "t": 1797277500,
    "issued": 1797278522,
    "res": {
-    "st": "pending",
-    "r": 0
+    "st": "open",
+    "r": -0.09,
+    "hit1": false
    },
-   "n": "pending"
+   "n": "open"
   },
   {
    "id": "stpRNG:1797277500",
@@ -289,10 +290,11 @@
    "t": 1797277500,
    "issued": 1797278522,
    "res": {
-    "st": "pending",
-    "r": 0
+    "st": "open",
+    "r": -0.31,
+    "hit1": false
    },
-   "n": "pending"
+   "n": "open"
   }
  ],
  "stats": {
@@ -301,5 +303,5 @@
   "wins": 1,
   "sumR": -3
  },
- "updated": 1797278522
+ "updated": 1797279421
 }

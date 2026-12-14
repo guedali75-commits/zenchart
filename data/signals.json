@@ -66,7 +66,7 @@
    "issued": 1796299320,
    "res": {
     "st": "open",
-    "r": 1.18,
+    "r": 1.17,
     "hit1": false
    },
    "n": "open"
@@ -245,13 +245,61 @@
    },
    "n": "sl",
    "final": true
+  },
+  {
+   "id": "frxEURUSD:1797277500",
+   "sym": "frxEURUSD",
+   "name": "EUR/USD",
+   "dir": -1,
+   "e": 1.07427,
+   "sl": 1.0756134642857142,
+   "tp": 1.0702396071428575,
+   "tp1": null,
+   "rr": 3,
+   "rule": "BZ",
+   "life": 2880000,
+   "be": 0,
+   "txt": "SELL au marché 1.07427 · Stop 1.07561 · TP 1.07024 · R:R 3 · règle en test",
+   "why": "Règle BrokenZones H4 (en test) · creux H4 de 1.07545 cassé en clôture dans le sens de la tendance (sommets descendants) · la bougie H4 suivante n'est pas revenue sur le niveau · marché directionnel (ER D1 0.42) · stop derrière le niveau cassé · objectif 3 R.",
+   "inval": "Annulé si le prix revient au-dessus de 1.07561 · durée max ≈ 33 jours.",
+   "t": 1797277500,
+   "issued": 1797278522,
+   "res": {
+    "st": "pending",
+    "r": 0
+   },
+   "n": "pending"
+  },
+  {
+   "id": "stpRNG:1797277500",
+   "sym": "stpRNG",
+   "name": "Step Index 100",
+   "dir": -1,
+   "e": 7248.1,
+   "sl": 7259.153571428572,
+   "tp": 7225.992857142857,
+   "tp1": null,
+   "rr": 2,
+   "rule": "SDB",
+   "life": 864000,
+   "be": 1.5,
+   "txt": "SELL au marché 7248.1 · Stop 7259.2 · TP 7226.0 · R:R 2.0 · règle en test",
+   "why": "Continuation M15 (en test, robot FUSION BOS) · H4 baissier · sommet plus bas (7256.8) puis clôture sous le creux mineur 7248.8 · stop 0,5 ATR derrière le swing · TP au prochain swing majeur M15 · stop remonté à l'entrée à 1,5 R.",
+   "inval": "Annulé si le prix revient au-dessus de 7259.2 · durée max 10 jours.",
+   "t": 1797277500,
+   "issued": 1797278522,
+   "res": {
+    "st": "pending",
+    "r": 0
+   },
+   "n": "pending"
   }
  ],
  "stats": {
-  "n": 10,
+  "n": 12,
   "done": 8,
   "wins": 1,
   "sumR": -3
  },
- "updated": 1797276721
+ "updated": 1797278522
 }

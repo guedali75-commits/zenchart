@@ -66,7 +66,7 @@
    "issued": 1796299320,
    "res": {
     "st": "open",
-    "r": 1.76,
+    "r": 1.77,
     "hit1": false
    },
    "n": "open"
@@ -316,7 +316,7 @@
    "issued": 1797318120,
    "res": {
     "st": "open",
-    "r": 1.71,
+    "r": 1.89,
     "hit1": false
    },
    "n": "open"
@@ -345,13 +345,37 @@
    },
    "n": "sl",
    "final": true
+  },
+  {
+   "id": "frxGBPUSD:1797421500",
+   "sym": "frxGBPUSD",
+   "name": "GBP/USD",
+   "dir": -1,
+   "e": 1.27516,
+   "sl": 1.2814687857142857,
+   "tp": 1.2562336428571432,
+   "tp1": null,
+   "rr": 3,
+   "rule": "BZ",
+   "life": 2880000,
+   "be": 0,
+   "txt": "SELL au marché 1.27516 · Stop 1.28147 · TP 1.25623 · R:R 3 · règle en test",
+   "why": "Règle BrokenZones H4 (en test) · creux H4 de 1.28133 cassé en clôture dans le sens de la tendance (sommets descendants) · la bougie H4 suivante n'est pas revenue sur le niveau · marché directionnel (ER D1 0.52) · stop derrière le niveau cassé · objectif 3 R.",
+   "inval": "Annulé si le prix revient au-dessus de 1.28147 · durée max ≈ 33 jours.",
+   "t": 1797421500,
+   "issued": 1797422521,
+   "res": {
+    "st": "pending",
+    "r": 0
+   },
+   "n": "pending"
   }
  ],
  "stats": {
-  "n": 14,
+  "n": 15,
   "done": 11,
   "wins": 1,
   "sumR": -6
  },
- "updated": 1797421620
+ "updated": 1797422521
 }

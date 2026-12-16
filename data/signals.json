@@ -391,17 +391,41 @@
    "issued": 1797436921,
    "res": {
     "st": "open",
-    "r": 0.39,
+    "r": 0.37,
     "hit1": false
    },
    "n": "open"
+  },
+  {
+   "id": "BOOM1000:1797456600",
+   "sym": "BOOM1000",
+   "name": "Boom 1000 Index",
+   "dir": -1,
+   "e": 16091.03,
+   "sl": 16158.317142857142,
+   "tp": 15931.702,
+   "tp1": null,
+   "rr": 2.37,
+   "rule": "SDB",
+   "life": 864000,
+   "be": 1.5,
+   "txt": "SELL au marché 16091.030 · Stop 16158.317 · TP 15931.702 · R:R 2.4 · règle en test",
+   "why": "Continuation M15 (en test, robot FUSION BOS) · H4 baissier · sommet plus bas (16150.034) puis clôture sous le creux mineur 16104.050 · stop 0,5 ATR derrière le swing · TP au prochain swing majeur M15 · stop remonté à l'entrée à 1,5 R.",
+   "inval": "Annulé si le prix revient au-dessus de 16158.317 · durée max 10 jours.",
+   "t": 1797456600,
+   "issued": 1797457621,
+   "res": {
+    "st": "pending",
+    "r": 0
+   },
+   "n": "pending"
   }
  ],
  "stats": {
-  "n": 16,
+  "n": 17,
   "done": 11,
   "wins": 1,
   "sumR": -6
  },
- "updated": 1797456720
+ "updated": 1797457621
 }

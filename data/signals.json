@@ -66,7 +66,7 @@
    "issued": 1796299320,
    "res": {
     "st": "open",
-    "r": 1.19,
+    "r": 1.2,
     "hit1": false
    },
    "n": "open"
@@ -420,13 +420,37 @@
    },
    "n": "sl",
    "final": true
+  },
+  {
+   "id": "stpRNG:1797732900",
+   "sym": "stpRNG",
+   "name": "Step Index 100",
+   "dir": 1,
+   "e": 7313.5,
+   "sl": 7297.942857142857,
+   "tp": 7344.614285714286,
+   "tp1": null,
+   "rr": 2,
+   "rule": "SDB",
+   "life": 864000,
+   "be": 1.5,
+   "txt": "BUY au marché 7313.5 · Stop 7297.9 · TP 7344.6 · R:R 2.0 · règle en test",
+   "why": "Continuation M15 (en test, robot FUSION BOS) · H4 haussier · creux plus haut (7300.4) puis clôture au-dessus du sommet mineur 7310.2 · stop 0,5 ATR derrière le swing · TP au prochain swing majeur M15 · stop remonté à l'entrée à 1,5 R.",
+   "inval": "Annulé si le prix revient en dessous de 7297.9 · durée max 10 jours.",
+   "t": 1797732900,
+   "issued": 1797733920,
+   "res": {
+    "st": "pending",
+    "r": 0
+   },
+   "n": "pending"
   }
  ],
  "stats": {
-  "n": 17,
+  "n": 18,
   "done": 15,
   "wins": 1,
   "sumR": -10
  },
- "updated": 1797733021
+ "updated": 1797733920
 }

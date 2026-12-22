@@ -66,7 +66,7 @@
    "issued": 1796299320,
    "res": {
     "st": "open",
-    "r": 1.48,
+    "r": 1.45,
     "hit1": false
    },
    "n": "open"
@@ -490,18 +490,18 @@
    "t": 1797921000,
    "issued": 1797922020,
    "res": {
-    "st": "open",
-    "r": 1.41,
-    "hit1": false
+    "st": "tp",
+    "r": 2
    },
-   "n": "open"
+   "n": "tp",
+   "final": true
   }
  ],
  "stats": {
   "n": 20,
-  "done": 17,
-  "wins": 3,
-  "sumR": -6.15
+  "done": 18,
+  "wins": 4,
+  "sumR": -4.15
  },
- "updated": 1797968821
+ "updated": 1797969721
 }

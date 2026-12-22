@@ -490,10 +490,11 @@
    "t": 1797921000,
    "issued": 1797922020,
    "res": {
-    "st": "pending",
-    "r": 0
+    "st": "open",
+    "r": 0.06,
+    "hit1": false
    },
-   "n": "pending"
+   "n": "open"
   }
  ],
  "stats": {
@@ -502,5 +503,5 @@
   "wins": 3,
   "sumR": -6.15
  },
- "updated": 1797922020
+ "updated": 1797922921
 }

@@ -65,11 +65,10 @@
    "t": 1796298300,
    "issued": 1796299320,
    "res": {
-    "st": "open",
-    "r": 0.45,
-    "hit1": false
+    "st": "pending",
+    "r": 0
    },
-   "n": "open"
+   "n": "pending"
   },
   {
    "id": "stpRNG:1796320800",
@@ -503,5 +502,5 @@
   "wins": 4,
   "sumR": -4.15
  },
- "updated": 1798192021
+ "updated": 1798192920
 }

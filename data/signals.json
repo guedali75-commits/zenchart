@@ -494,13 +494,37 @@
    },
    "n": "tp",
    "final": true
+  },
+  {
+   "id": "frxEURUSD:1798573500",
+   "sym": "frxEURUSD",
+   "name": "EUR/USD",
+   "dir": -1,
+   "e": 1.06245,
+   "sl": 1.0663906428571428,
+   "tp": 1.0506280714285712,
+   "tp1": null,
+   "rr": 3,
+   "rule": "BZ",
+   "life": 2880000,
+   "be": 0,
+   "txt": "SELL au marché 1.06245 · Stop 1.06639 · TP 1.05063 · R:R 3 · règle en test",
+   "why": "Règle BrokenZones H4 (en test) · creux H4 de 1.06630 cassé en clôture dans le sens de la tendance (sommets descendants) · la bougie H4 suivante n'est pas revenue sur le niveau · marché directionnel (ER D1 0.35) · stop derrière le niveau cassé · objectif 3 R.",
+   "inval": "Annulé si le prix revient au-dessus de 1.06639 · durée max ≈ 33 jours.",
+   "t": 1798573500,
+   "issued": 1798574520,
+   "res": {
+    "st": "pending",
+    "r": 0
+   },
+   "n": "pending"
   }
  ],
  "stats": {
-  "n": 20,
+  "n": 21,
   "done": 18,
   "wins": 4,
   "sumR": -4.15
  },
- "updated": 1798192920
+ "updated": 1798574520
 }

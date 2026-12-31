@@ -219,7 +219,7 @@
     try { const r = await p; failed.delete(symId); return r; } catch (e) { failed.set(symId, Date.now()); throw e; } finally { pending.delete(symId); }
   }
 
-  FC.signals = { run, get, cache, zz, P: { K, STOP, ZONE, MAXE, TGT, TIMEOUT } };
+  FC.signals = { run, get, cache, zz, closeTimes, trendDir, P: { K, STOP, ZONE, MAXE, TGT, TIMEOUT } };
 
   // ---------- indicateur : signaux sur le graphique ----------
   FC.IND.signals = {

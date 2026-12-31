@@ -539,18 +539,18 @@
    "t": 1798685100,
    "issued": 1798686120,
    "res": {
-    "st": "open",
-    "r": -0.92,
-    "hit1": false
+    "st": "sl",
+    "r": -1
    },
-   "n": "open"
+   "n": "sl",
+   "final": true
   }
  ],
  "stats": {
   "n": 22,
-  "done": 18,
+  "done": 19,
   "wins": 4,
-  "sumR": -4.15
+  "sumR": -5.15
  },
- "updated": 1798695120
+ "updated": 1798696020
 }

@@ -15,7 +15,7 @@
   }
 
   function run(b, D, o) {
-    const n = o.closed != null ? o.closed : b.length, K = o.k || 3, F = o.f || 3, back0 = o.reclaim > 0 ? o.reclaim : Infinity, kind = o.kind || 'fx', sec = o.sec, all = [];
+    const n = o.closed != null ? o.closed : b.length, K = o.k || 3, F = o.f || 2, back0 = o.reclaim > 0 ? o.reclaim : Infinity, kind = o.kind || 'fx', sec = o.sec, all = [];
     const trend = dailyAt(D);
     let a = n ? b[0].high - b[0].low : 0;
     // ZigZag de structure
@@ -98,7 +98,7 @@
     inputs: [
       OPT('n', 'Nombre de BOS affichés', 8, 'num', { min: 1 }),
       OPT('k', 'Taille de la structure (en ATR)', 3, 'num', { min: 1, step: 0.5 }),
-      OPT('f', 'Force d\'un creux ou sommet (bougies de chaque côté)', 3, 'num', { min: 1 }),
+      OPT('f', 'Force d\'un creux ou sommet (bougies de chaque côté)', 2, 'num', { min: 1 }),
       OPT('rc', 'Retour exigé après la prise de liquidité (bougies, 0 = libre)', 0, 'num', { min: 0 }),
       OPT('liq', 'Montrer la liquidité prise', true, 'bool'),
       OPT('next', 'Montrer le prochain BOS attendu', true, 'bool'),

@@ -515,7 +515,7 @@
    "issued": 1798574520,
    "res": {
     "st": "open",
-    "r": 0.7,
+    "r": 0.63,
     "hit1": false
    },
    "n": "open"
@@ -539,10 +539,11 @@
    "t": 1798685100,
    "issued": 1798686120,
    "res": {
-    "st": "pending",
-    "r": 0
+    "st": "open",
+    "r": -0.09,
+    "hit1": false
    },
-   "n": "pending"
+   "n": "open"
   }
  ],
  "stats": {
@@ -551,5 +552,5 @@
   "wins": 4,
   "sumR": -4.15
  },
- "updated": 1798687020
+ "updated": 1798687920
 }

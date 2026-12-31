@@ -237,7 +237,8 @@
   const cache = new Map(), pending = new Map(), failed = new Map();
   async function get(symId, force) {
     const c = cache.get(symId);
-    if (c && !force && (!c.live || Date.now() - c.at < 5 * 60000)) return c;
+    const slot = t => Math.floor((t - 6000) / 900000); // 6 s après chaque clôture M15, on relit le marché sans attendre
+    if (c && !force && (!c.live || (Date.now() - c.at < 5 * 60000 && slot(Date.now()) === slot(c.at)))) return c;
     if (pending.has(symId)) return pending.get(symId);
     const p = (async () => {
       const sym = FC.data.bySym(symId);
@@ -264,7 +265,7 @@
   // ---------- indicateur : signaux sur le graphique ----------
   FC.IND.signals = {
     id: 'signals', name: 'Signaux après prise du PDH/PDL (BOS, CHoCH 1H et Fibo)', short: 'Signaux', cat: 'Signaux', overlay: true, custom: true,
-    inputs: [{ k: 'past', l: 'Afficher les signaux passés', d: true, t: 'bool' }, { k: 'lv', l: 'Afficher les niveaux de l\'impulsion H1 suivie', d: true, t: 'bool' }, { k: 'weak', l: 'Montrer en gris les signaux écartés (sans prise du PDH/PDL)', d: false, t: 'bool' }, { k: 'n', l: 'Nombre de signaux passés', d: 30, t: 'num', min: 1 }],
+    inputs: [{ k: 'past', l: 'Afficher les signaux passés', d: true, t: 'bool' }, { k: 'lv', l: 'Afficher les niveaux de l\'impulsion H1 suivie', d: true, t: 'bool' }, { k: 'weak', l: 'Montrer en gris les signaux écartés (sans prise du PDH/PDL)', d: false, t: 'bool' }, { k: 'w_op', l: 'Couleur du fond en % (0 = aucun fond)', d: 5, t: 'num', min: 0 }, { k: 'n', l: 'Nombre de signaux passés', d: 30, t: 'num', min: 1 }],
     plots: [{ k: 'buy', l: 'Achat', c: '#089981', type: 'line', w: 1, nolegend: true }, { k: 'sell', l: 'Vente', c: '#f23645', type: 'line', w: 1, nolegend: true }, { k: 'lvl', l: 'Niveaux Fibo', c: '#ff9800', type: 'line', w: 1, nolegend: true }],
     calc(b, p, ctx) {
       const r = cache.get(ctx.sym);
@@ -282,22 +283,35 @@
       list = list.slice(-p.n);
       const markers = [];
       const weak = p.weak ? r.weak.filter(s => s.t <= lastT).slice(-p.n) : [];
-      list.forEach(s => { const k = barAt(s.t); if (k >= 0) markers.push({ time: times[k], position: s.d === 1 ? 'belowBar' : 'aboveBar', color: s.d === 1 ? '#089981' : '#f23645', shape: s.d === 1 ? 'arrowUp' : 'arrowDown', text: s.d === 1 ? 'Achat' : 'Vente' }); });
+      list.forEach(s => { const k = barAt(s.t); if (k >= 0) markers.push({ time: times[k], position: s.d === 1 ? 'belowBar' : 'aboveBar', color: FC.hexA(s.d === 1 ? '#089981' : '#f23645', s.exitT && s.exitT <= lastT ? 0.55 : 1), size: 0.8, shape: s.d === 1 ? 'arrowUp' : 'arrowDown' }); });
       return { list, weak, markers, now: replay ? null : r.now, lastT, dec: r.dec, msg: replay ? 'relecture : signaux connus à cette date' : '' };
     },
     paint(g, r, p, cols) {
       if (!r.list) return; const c = g.ctx; c.font = '11px Inter,sans-serif';
       for (const s of r.weak || []) { const x0 = g.x(s.t); if (x0 < 0 || x0 > g.w) continue; c.fillStyle = '#787b86'; c.textAlign = 'center'; c.textBaseline = s.d === 1 ? 'top' : 'bottom'; c.fillText(`écarté (${s.src})`, x0, g.y(s.sl)); }
+      // discret par défaut : fond presque invisible, traits fins ; les signaux passés sont encore plus légers
+      const op = Math.min(40, Math.max(0, isFinite(+p.w_op) ? +p.w_op : 5)) / 100, sg = v => `${v >= 0 ? '+' : ''}${v.toFixed(2).replace('.', ',')} R`;
+      const seg = (x0, y0, x1, y1, color, dash) => { c.strokeStyle = color; c.lineWidth = 1; c.setLineDash(dash || []); c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); c.setLineDash([]); };
+      const put = (t, x, y, color, base) => { c.fillStyle = color; c.textAlign = 'left'; c.textBaseline = base; c.fillText(t, x, y); };
       for (const s of r.list) {
         const done = s.exitT && s.exitT <= r.lastT;
         const x0 = g.x(s.t), x1 = done ? g.x(s.exitT) : g.w; if (x1 < 0 || x0 > g.w) continue;
-        const ye = g.y(s.e), yt = g.y(s.tp), ys = g.y(s.sl), w = Math.max(4, x1 - x0);
-        c.fillStyle = FC.hexA(g.up, 0.16); c.fillRect(x0, Math.min(ye, yt), w, Math.abs(yt - ye));
-        c.fillStyle = FC.hexA(g.dn, 0.16); c.fillRect(x0, Math.min(ye, ys), w, Math.abs(ys - ye));
-        c.strokeStyle = s.d === 1 ? cols.buy : cols.sell; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x0, ye); c.lineTo(x0 + w, ye); c.stroke();
-        c.textAlign = 'left'; c.textBaseline = 'bottom'; c.fillStyle = s.d === 1 ? cols.buy : cols.sell;
-        const res = done ? ` · ${s.r >= 0 ? '+' : ''}${s.r.toFixed(2).replace('.', ',')} R` : ' · en cours';
-        if (w > 40 || !done) c.fillText(`${s.d === 1 ? 'Achat' : 'Vente'} ${s.src} ${g.fmt(s.e)}${res}`, x0 + 3, Math.min(ye, s.d === 1 ? yt : ys) - 2);
+        const ye = g.y(s.e), yt = g.y(s.tp), ys = g.y(s.sl), w = Math.max(4, x1 - x0), col = s.d === 1 ? cols.buy : cols.sell, a = done ? op / 2 : op;
+        if (a > 0) {
+          c.fillStyle = FC.hexA(g.up, a); c.fillRect(x0, Math.min(ye, yt), w, Math.abs(yt - ye));
+          c.fillStyle = FC.hexA(g.dn, a); c.fillRect(x0, Math.min(ye, ys), w, Math.abs(ys - ye));
+        }
+        if (done) { // passé : un trait de l'entrée à la sortie, et le résultat
+          const rc = s.r >= 0 ? g.up : g.dn, yx = g.y(s.exit);
+          seg(x0, ye, x1, yx, FC.hexA(rc, 0.55), [2, 3]);
+          if (w > 26) { const above = yx < ye; c.fillStyle = FC.hexA(rc, 0.85); c.textAlign = 'center'; c.textBaseline = above ? 'bottom' : 'top'; c.fillText(sg(s.r), x1, yx + (above ? -6 : 7)); }
+        } else {
+          const xl = Math.max(4, x0 + 4), up = s.d === 1;
+          seg(x0, ye, g.w, ye, FC.hexA(col, 0.8)); seg(x0, ys, g.w, ys, FC.hexA(g.dn, 0.6), [4, 4]); seg(x0, yt, g.w, yt, FC.hexA(g.up, 0.6), [4, 4]);
+          put(`${up ? 'Achat' : 'Vente'} ${s.src} ${g.fmt(s.e)}`, xl, ye + (up ? -3 : 4), col, up ? 'bottom' : 'top');
+          put(`Stop ${g.fmt(s.sl)}`, xl, ys + (up ? 4 : -3), g.dn, up ? 'top' : 'bottom');
+          put(`Objectif ${g.fmt(s.tp)}`, xl, yt + (up ? -3 : 4), g.up, up ? 'bottom' : 'top');
+        }
       }
       const n = r.now;
       if (p.lv && n && n.set && n.levels && n.fpd && n.stage !== 'used' && !n.open.length) {

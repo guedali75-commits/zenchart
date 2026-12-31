@@ -29,7 +29,7 @@
       FC.data.net.listeners.add(() => { this.updatePill(); if (this.side === 'watch') this.renderSide(); });
       this.updatePill(); this.renderSideState();
       setInterval(() => this.views.forEach(v => v.tickCountdown()), 1000);
-      setInterval(() => this.refreshSignals(), 60000);
+      setInterval(() => this.refreshSignals(), 10000);
       $('#boot').remove(); $('#app').hidden = false;
       setTimeout(() => this.views.forEach(v => { try { v.chart.resize(v.box.clientWidth, v.box.clientHeight); } catch (e) { } }), 50);
     }
@@ -387,7 +387,8 @@
       const net = FC.data.net; if (!net.deriv && !net.binance) return;
       const syms = new Set(this.views.filter(v => v.live && v.inds.some(i => i.id === 'signals')).map(v => v.st.sym));
       if (this.side === 'signals' && this.active.live) syms.add(this.active.st.sym);
-      syms.forEach(sym => FC.signals.get(sym).then(() => { this.views.forEach(v => { if (v.st.sym === sym) v.schedCalc(true); }); if (this.side === 'signals') this.renderSide(); }).catch(() => { }));
+      const ko = this._sigKo = this._sigKo || new Map();
+      syms.forEach(sym => { if (Date.now() - (ko.get(sym) || 0) < 60000) return; const was = FC.signals.cache.get(sym); FC.signals.get(sym).then(r => { if (r === was) return; this.views.forEach(v => { if (v.st.sym === sym) v.schedCalc(true); }); if (this.side === 'signals') this.renderSide(); }).catch(() => ko.set(sym, Date.now())); });
     }
     renderSignals(body) {
       const v = this.active, sym = v.st.sym;
@@ -448,7 +449,7 @@
         <p>Contrôle sur l'or de 2021 à déc. 2026, après frais : 116 signaux, 53 % gagnants, +0,51 R en moyenne, 6 pertes de suite au pire. Les 136 signaux écartés font +0,02 R. Des entrées au hasard dans le sens du Daily font +0,22 R.</p>
         <p>Attention : j'ai choisi ce filtre en regardant ces mêmes données, donc attends-toi à moins bien en vrai. L'écart avec le hasard est net en 2021-2023, plus faible en 2024-2026.</p>
         <p>Aucun signal n'est garanti. La méthode n'a été testée que sur l'or. Teste-la sur un compte démo avant d'y mettre de l'argent.</p>
-        <p>${r.source === 'Historique' ? 'Données : historique de l\'or jusqu\'au 3 déc. 2026.' : `Données : ${esc(r.source)}, mises à jour toutes les 5 minutes.`}</p></div>`;
+        <p>${r.source === 'Historique' ? 'Données : historique de l\'or jusqu\'au 3 déc. 2026.' : `Données : ${esc(r.source)}, relues à chaque clôture de bougie M15, et au moins toutes les 5 minutes.`}</p></div>`;
       $('#sgShow', body).onclick = () => { const i = v.inds.find(x => x.id === 'signals'); if (i) v.removeInd(i.uid); else v.addInd('signals'); this.renderSide(); };
       $('#sgScan', body).onclick = () => { this._sigScan = true; this.renderSide(); };
       $('#sgHist tbody', body).onclick = e => {

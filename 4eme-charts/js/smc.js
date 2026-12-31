@@ -163,7 +163,7 @@
       };
       if (r.ob) {
         const x0 = g.xi(r.ob.i) - g.bs / 2, y0 = g.y(r.ob.h), y1 = g.y(r.ob.l);
-        c.fillStyle = FC.hexA(col(r.ob.d), 0.13); c.fillRect(x0, y0, g.w - x0, Math.max(2, y1 - y0));
+        c.fillStyle = FC.hexA(col(r.ob.d), 0.07); c.fillRect(x0, y0, g.w - x0, Math.max(2, y1 - y0));
         c.font = '11px Inter,sans-serif'; c.textAlign = 'right'; c.textBaseline = 'middle'; c.fillStyle = col(r.ob.d); c.fillText('OB', g.w - 6, (y0 + y1) / 2); c.textAlign = 'center';
       }
       for (const s of r.list) {

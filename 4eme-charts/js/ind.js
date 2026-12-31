@@ -182,10 +182,10 @@
     volNote: true,
     calc(b, p, ctx) {
       const n = b.length, s = src(b, p.src), v = vols(b, ctx), o = {}; ['v', 'u1', 'l1', 'u2', 'l2', 'u3', 'l3'].forEach(k => o[k] = NaNs(n));
-      let key = null, pv = 0, vv = 0, pv2 = 0;
+      let key = null, pv = 0, vv = 0, pv2 = 0; o.breaks = new Set();
       for (let i = 0; i < n; i++) {
         const k = anchorKey(b[i].time, p.anchor, ctx.kind);
-        if (k !== key) { key = k; pv = 0; vv = 0; pv2 = 0; o.v[i] = NaN; }
+        if (k !== key) { if (i) o.breaks.add(i); key = k; pv = 0; vv = 0; pv2 = 0; }
         const w = v[i] || 1e-9; pv += s[i] * w; vv += w; pv2 += s[i] * s[i] * w;
         const m = pv / vv, sd = Math.sqrt(Math.max(0, pv2 / vv - m * m));
         o.v[i] = m;

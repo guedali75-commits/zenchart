@@ -197,7 +197,7 @@
           let s;
           if (pl.type === 'hist') s = this.chart.addSeries(LW.HistogramSeries, Object.assign(common, { color: pl.c }), paneIdx);
           else s = this.chart.addSeries(LW.LineSeries, Object.assign(common, { color: pl.c, lineWidth: pl.w, lineVisible: pl.type !== 'dots', pointMarkersVisible: pl.type === 'dots', pointMarkersRadius: 1.5 }), paneIdx);
-          inst.series[pl.k] = s;
+          inst.series[pl.k] = s; (inst.lv = inst.lv || {})[pl.k] = common.lastValueVisible;
         });
         if (id === 'volume') this.chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
         if (def.pane) { const ps = this.chart.panes(); ps[0].setStretchFactor(Math.max(2.5, ps.length * 0.9)); }
@@ -229,16 +229,19 @@
         const s = inst.series[pl.k]; if (!s) return;
         const arr = r[pl.k]; const show = inst.vis && arr && (!pl.when || inst.p[pl.when]);
         if (!show) { s.setData([]); return; }
-        const out = [];
+        const out = [], line = pl.type === 'line'; let prev = null, gap = false;
         for (let i = 0; i < arr.length; i++) {
           const time = i < n ? b[i].time : last + (i - n + 1) * tfs, v = arr[i];
           if (v === v && isFinite(v)) {
             const pt = { time, value: v };
             if (pl.type === 'hist') pt.color = pl.byValue ? (v >= 0 ? (i && v < arr[i - 1] ? FC.hexA(pl.upc, 0.5) : pl.upc) : (i && v > arr[i - 1] ? FC.hexA(pl.dnc, 0.5) : pl.dnc)) : (i < n && b[i].close >= b[i].open ? pl.upc : pl.dnc);
-            out.push(pt);
-          } else if (!pl.sparse) out.push({ time });
+            // la ligne s'interrompt sur un trou (Supertrend) ou une remise à zéro (VWAP), au lieu de relier les deux bouts
+            if (line && prev && !pl.sparse && (gap || (r.breaks && r.breaks.has(i)))) prev.color = 'rgba(0,0,0,0)';
+            prev = pt; gap = false; out.push(pt);
+          } else { gap = true; if (!pl.sparse) out.push({ time }); }
         }
         s.setData(out);
+        if (inst.lv[pl.k] && n) { const z = arr[n - 1]; s.applyOptions({ lastValueVisible: z === z && isFinite(z) }); }
       });
     }
     updateMarkers() {

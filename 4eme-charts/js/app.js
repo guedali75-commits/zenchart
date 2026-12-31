@@ -420,7 +420,7 @@
         if (!n.set) b = `<p>Pas encore d'impulsion H1 dans le sens du Daily.</p>`;
         else if (n.stage === 'used') b = `<p>L'impulsion H1 actuelle a déjà servi. J'attends la prochaine.</p>`;
         else {
-          b = `<p>Impulsion H1 de ${f(n.set.A)} à ${f(n.set.B)}. ` + (n.stage === 'swept' ? `La liquidité M15 est prise à ${f(n.sweep.lvl)}. J'attends une clôture M15 ${up ? 'au-dessus du dernier sommet' : 'sous le dernier creux'}, tant que le prix reste ${up ? 'sous' : 'au-dessus de'} ${f(L.l382)}.` : n.stage === 'inzone' ? 'Le prix est dans la zone d\'entrée. J\'attends une prise de liquidité M15 puis un changement de caractère.' : `J'attends un repli entre ${f(L.z50)} et ${f(L.sl)}.`) + `</p><p>${n.fpd ? `${n.fpd.k} pris à ${f(n.fpd.p)} dans les dernières 24 h : condition remplie.` : `Il faut aussi la prise du ${bs}${S.level != null ? ` à ${f(S.level)}` : ''}. Sans elle, je ne donne pas le signal.`}</p>
+          b = `<p>Impulsion H1 de ${f(n.set.A)} à ${f(n.set.B)}. ` + (n.stage === 'swept' ? `La liquidité M15 est prise à ${f(n.sweep.lvl)}. J'attends une clôture M15 ${up ? 'au-dessus du dernier sommet' : 'sous le dernier creux'}, tant que le prix reste ${up ? 'sous' : 'au-dessus de'} ${f(L.l382)}.` : n.stage === 'inzone' ? 'Le prix est dans la zone d\'entrée. J\'attends une prise de liquidité M15 puis un changement de caractère.' : `J'attends un repli entre ${f(L.z50)} et ${f(L.sl)}.`) + `</p><p>${n.fpd ? `${n.fpd.k} pris à ${f(n.fpd.p)} dans les dernières 24 h de marché : condition remplie.` : `Il faut aussi la prise du ${bs}${S.level != null ? ` à ${f(S.level)}` : ''}. Sans elle, je ne donne pas le signal.`}</p>
             <table class="wl sigt"><tr><td>Zone 50 %</td><td>${f(L.z50)}</td></tr><tr><td>61,8 %</td><td>${f(L.z618)}</td></tr><tr><td>Stop prévu (88,6 %)</td><td class="dnc">${f(L.sl)}</td></tr><tr><td>Objectif prévu (127,2 %)</td><td class="upc">${f(L.tp)}</td></tr></table>`;
         }
         detail = `<h4>Ce que j'attends en 1H (${sens})</h4>${a}<h4>Ce que j'attends en Fibo (${sens})</h4>${b}`;
@@ -443,8 +443,8 @@
         </div>
         <table class="wl" id="sgHist"><thead><tr><th>Date</th><th>Sens</th><th>Entrée</th><th>Résultat</th></tr></thead><tbody>${hist || '<tr><td colspan="4">Aucun signal sur cette période.</td></tr>'}</tbody></table>
         <div class="info"><h4>À savoir</h4><p>Un signal ne sort que dans le sens du Daily, et seulement après la prise du plus bas de la veille (PDL) pour acheter, ou du plus haut (PDH) pour vendre.</p>
-        <p>Structure 1H : PDL ou PDH pris dans les 48 h, puis BOS ou CHoCH 1H. Stop au-delà du retournement, objectif 2 R, sortie au bout de 10 jours.</p>
-        <p>Fibo : PDL ou PDH pris dans les 24 h, impulsion H1, repli 50 à 88,6 %, changement de caractère M15. Stop 88,6 %, objectif 127,2 %, sortie au bout de 5 jours.</p>
+        <p>Structure 1H : PDL ou PDH pris dans les 48 h de marché (week-end non compté), puis BOS ou CHoCH 1H. Stop au-delà du retournement, objectif 2 R, sortie au bout de 10 jours.</p>
+        <p>Fibo : PDL ou PDH pris dans les 24 h de marché, impulsion H1, repli 50 à 88,6 %, changement de caractère M15. Stop 88,6 %, objectif 127,2 %, sortie au bout de 5 jours.</p>
         <p>Contrôle sur l'or de 2021 à déc. 2026, après frais : 116 signaux, 53 % gagnants, +0,51 R en moyenne, 6 pertes de suite au pire. Les 136 signaux écartés font +0,02 R. Des entrées au hasard dans le sens du Daily font +0,22 R.</p>
         <p>Attention : j'ai choisi ce filtre en regardant ces mêmes données, donc attends-toi à moins bien en vrai. L'écart avec le hasard est net en 2021-2023, plus faible en 2024-2026.</p>
         <p>Aucun signal n'est garanti. La méthode n'a été testée que sur l'or. Teste-la sur un compte démo avant d'y mettre de l'argent.</p>

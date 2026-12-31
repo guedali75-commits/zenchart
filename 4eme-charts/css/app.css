@@ -213,4 +213,4 @@ svg{width:28px;height:28px;flex:none}
   #btnLayout{display:none}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
-#sgHist td,#sgHist th{padding-left:4px;padding-right:4px}#sgHist td:first-child,#sgHist th:first-child{padding-left:10px}#sgHist td{font-size:12px}
+#sgHist td,#sgHist th{padding-left:4px;padding-right:4px}#sgHist td:first-child,#sgHist th:first-child{padding-left:10px}#sgHist td{font-size:12px}#sgHist td:first-child{white-space:normal}

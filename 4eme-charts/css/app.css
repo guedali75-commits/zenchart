@@ -33,12 +33,12 @@ svg{width:28px;height:28px;flex:none}
 .tb.sym svg{width:20px;height:20px;color:var(--ink2)}
 .sep{width:1px;height:22px;background:var(--line);margin:0 4px;flex:none}
 .grow{flex:1}
-.tfs{display:flex;gap:1px}
+.tfs{display:flex;gap:1px;flex:none}
 .tfs button{height:34px;min-width:34px;padding:0 6px;border-radius:4px;font-weight:500;color:var(--ink)}
 .tfs button:hover{background:var(--hover)}
 .tfs button.on{color:var(--acc);background:var(--hover)}
 .tfmenu{display:none}
-.pill{font-size:11px;font-weight:600;padding:3px 8px;border-radius:10px;white-space:nowrap;margin-right:4px;background:var(--pane2);color:var(--ink2)}
+.pill{flex:none;font-size:11px;font-weight:600;padding:3px 8px;border-radius:10px;white-space:nowrap;margin-right:4px;background:var(--pane2);color:var(--ink2)}
 .pill.live{background:rgba(8,153,129,.15);color:var(--up)}
 .pill.hist{background:rgba(255,152,0,.15);color:var(--warn)}
 
@@ -117,13 +117,13 @@ svg{width:28px;height:28px;flex:none}
 .sh button{color:var(--acc);font-weight:600;font-size:12px;display:flex;align-items:center}
 .sh button svg{width:18px;height:18px}
 .wl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
-.wl th{font-weight:500;color:var(--ink2);font-size:11px;text-align:right;padding:4px 10px;border-bottom:1px solid var(--line)}
+.wl th{font-weight:500;color:var(--ink2);font-size:11px;text-align:right;padding:4px 6px 4px 8px;border-bottom:1px solid var(--line)}
 .wl th:first-child,.wl td:first-child{text-align:left}
-.wl td{padding:7px 10px;text-align:right;border-bottom:1px solid color-mix(in srgb,var(--line) 50%,transparent);white-space:nowrap;cursor:pointer}
+.wl td{padding:7px 6px 7px 8px;text-align:right;border-bottom:1px solid color-mix(in srgb,var(--line) 50%,transparent);white-space:nowrap;cursor:pointer}
 .wl tr:hover td{background:var(--hover)}
 .wl tr.cur td{background:color-mix(in srgb,var(--acc) 12%,transparent)}
 .wl .s{font-weight:600}
-.wl .s small{display:block;font-weight:400;color:var(--ink2);font-size:11px;max-width:130px;overflow:hidden;text-overflow:ellipsis}
+.wl .s small{display:block;font-weight:400;color:var(--ink2);font-size:11px;max-width:112px;overflow:hidden;text-overflow:ellipsis}
 .wl .cat td{cursor:default;color:var(--ink2);font-size:11px;font-weight:600;background:var(--pane2);padding:4px 10px}
 .upc{color:var(--up)}.dnc{color:var(--dn)}
 .ol{list-style:none;margin:0;padding:0 0 10px}
@@ -197,6 +197,8 @@ svg{width:28px;height:28px;flex:none}
 .toast.warn{border-left-color:var(--warn)}
 .toast.alert{border-left-color:var(--warn);font-weight:600}
 
+@media (max-width:1400px){.tb.lbl span{display:none}}
+@media (max-width:1180px){.tfs{display:none}.tfmenu{display:flex}}
 @media (max-width:760px){
   .brand-t{display:none}
   .brand{padding:0 6px;border:0}

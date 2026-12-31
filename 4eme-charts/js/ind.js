@@ -364,8 +364,18 @@
           out.push({ tag, i0: gs[j].i0, i1: gs[j].i1, h, l });
         }
       };
-      if (ctx.tfSec < 86400) mk(FC.dayKey, 'd', p.days);
-      if (p.week) mk(FC.weekKey, 'w', ctx.tfSec < 86400 ? 1 : 3);
+      const D = ctx.tfSec >= 86400 ? b : FC.smc.daily(ctx.sym);
+      if (!D) { // en attendant les bougies Daily
+        if (ctx.tfSec < 86400) mk(FC.dayKey, 'd', p.days);
+        if (p.week) mk(FC.weekKey, 'w', ctx.tfSec < 86400 ? 1 : 3);
+        return { lv: out };
+      }
+      const P = prevDay(b, D), cut = (arr, tag, m, f) => { const g = []; for (let i = 0; i < b.length; i++) { if (P.day[i] < 0) continue; const q = g[g.length - 1]; if (q && q.k === arr[i]) q.i1 = i; else g.push({ k: arr[i], i0: i, i1: i }); } g.slice(-m).forEach(q => { const v = f(q); if (v && ok(v[0]) && ok(v[1])) out.push({ tag, i0: q.i0, i1: q.i1, h: v[0], l: v[1] }); }); };
+      if (ctx.tfSec < 86400) cut(P.day, 'd', p.days, q => [P.h[q.i0], P.l[q.i0]]);
+      if (p.week) { // semaine précédente, sur les mêmes bougies Daily
+        const W = new Map(); D.forEach(x => { const k = weekOf(x.time), w = W.get(k); if (!w) W.set(k, [x.high, x.low]); else { w[0] = Math.max(w[0], x.high); w[1] = Math.min(w[1], x.low); } });
+        cut(P.week, 'w', ctx.tfSec < 86400 ? 1 : 3, q => W.get(q.k - 1));
+      }
       return { lv: out };
     },
     paint(g, r, p, cols) {
@@ -531,6 +541,29 @@
     calc(b, p) { const c = src(b, 'close'), o = NaNs(b.length); for (let i = p.len; i < b.length; i++) o[i] = c[i] - c[i - p.len]; return { v: o }; } });
 
   FC.IND = IND;
+  // Pour chaque bougie : haut et bas de la veille, lus sur les bougies D1 du même marché (donc identiques à la vue 1 jour).
+  // xh / xl : la bougie est la première de sa journée à dépasser ce niveau.
+  const weekOf = t => Math.floor((t + 43200 - 4 * 86400) / 604800);
+  function prevDay(b, D) {
+    const n = b.length, h = NaNs(n), l = NaNs(n), hi = new Int32Array(n).fill(-1), li = new Int32Array(n).fill(-1), day = new Int32Array(n).fill(-1), xh = new Uint8Array(n), xl = new Uint8Array(n), week = new Int32Array(n);
+    let k = -1, cur = null, prev = null;
+    for (let i = 0; i < n; i++) {
+      const x = b[i]; while (k + 1 < D.length && D[k + 1].time <= x.time) k++;
+      if (k < 0) continue;
+      const id = x.time < D[k].time + 86400 ? k : k + 1; // après la fin d'une journée (dimanche soir) : c'est déjà la suivante
+      if (!cur || cur.id !== id) {
+        prev = cur; cur = { id, h: -Infinity, l: Infinity, hi: i, li: i, xh: false, xl: false };
+        const q = D[id - 1], same = prev && prev.id === id - 1 && !D[id]; // bougie D1 close : son niveau exact ; sinon elle peut dater de quelques minutes
+        cur.ph = q ? Math.max(q.high, same ? prev.h : -Infinity) : NaN; cur.pl = q ? Math.min(q.low, same ? prev.l : Infinity) : NaN;
+        const near = prev && prev.id === id - 1; cur.phi = near ? prev.hi : -1; cur.pli = near ? prev.li : -1;
+      }
+      day[i] = id; week[i] = weekOf(D[id] ? D[id].time : x.time); h[i] = cur.ph; l[i] = cur.pl; hi[i] = cur.phi; li[i] = cur.pli;
+      if (!cur.xh && x.high > cur.ph) { cur.xh = true; xh[i] = 1; } if (!cur.xl && x.low < cur.pl) { cur.xl = true; xl[i] = 1; }
+      if (x.high > cur.h) { cur.h = x.high; cur.hi = i; } if (x.low < cur.l) { cur.l = x.low; cur.li = i; }
+    }
+    return { h, l, hi, li, day, week, xh, xl };
+  }
+  FC.prevDay = prevDay;
   FC.indMath = { sma, ema, rma, atr, avwapFrom, niceStep, profileOf, vols };
   FC.indDefaults = id => { const d = IND[id], p = {}; d.inputs.forEach(i => p[i.k] = i.d); return p; };
   FC.indColors = id => { const c = {}; IND[id].plots.forEach(pp => c[pp.k] = pp.c); return c; };

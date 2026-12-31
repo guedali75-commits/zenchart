@@ -401,41 +401,52 @@
       const v = this.active, sym = v.st.sym, dec = r.dec, f = x => fmtNum(x, dec), n = r.now, st = r.stats;
       const dTxt = n.d === 1 ? 'haussière' : n.d === -1 ? 'baissière' : 'pas claire';
       const sens = n.d === 1 ? 'achat' : 'vente';
-      const last = r.sigs[r.sigs.length - 1];
-      let head = '', detail = '';
-      if (n.stage === 'active' && last && last.status === 'en cours') {
-        const s = last, rr = Math.abs(s.tp - s.e) / Math.abs(s.e - s.sl);
-        head = `<b class="${s.d === 1 ? 'upc' : 'dnc'}">Signal ${s.d === 1 ? 'd\'achat' : 'de vente'} en cours</b>`;
-        detail = `<table class="wl sigt"><tr><td>Entrée</td><td>${f(s.e)}</td></tr><tr><td>Stop</td><td class="dnc">${f(s.sl)}</td></tr><tr><td>Objectif</td><td class="upc">${f(s.tp)}</td></tr><tr><td>Ratio</td><td>${rr.toFixed(2).replace('.', ',')} pour 1</td></tr><tr><td>Depuis</td><td>${esc(FC.fmtTime(s.t, this.settings.tz))}</td></tr></table>
-          <h4>Pourquoi</h4>${s.why.map(w => `<p>${esc(w)}</p>`).join('')}<h4>Contexte au moment du signal</h4>${s.conf.map(c => `<p>${esc(c.t)}</p>`).join('')}`;
-      } else {
-        const L = n.levels;
-        if (!n.d) head = '<b>Pas de signal aujourd\'hui</b><p>La tendance D1 n\'est pas claire, donc la méthode reste à l\'écart.</p>';
-        else if (!n.set) head = `<b>Pas de signal aujourd'hui</b><p>Tendance D1 ${dTxt}, mais il n'y a pas encore d'impulsion H1 dans ce sens. J'attends qu'une impulsion se forme.</p>`;
-        else if (n.stage === 'used') head = `<b>Pas de signal en ce moment</b><p>L'impulsion H1 actuelle a déjà servi (signal pris ou stop touché). J'attends la prochaine impulsion H1 en ${sens}.</p>`;
-        else if (n.stage === 'swept') head = `<b>Signal ${n.d === 1 ? 'd\'achat' : 'de vente'} en préparation</b><p>La prise de liquidité M15 est faite à ${f(n.sweep.lvl)}. J'attends une clôture M15 ${n.d === 1 ? 'au-dessus du dernier sommet' : 'sous le dernier creux'} pour donner l'entrée, tant que le prix reste ${n.d === 1 ? 'sous' : 'au-dessus de'} ${f(L.l382)}.</p>`;
-        else if (n.stage === 'inzone') head = `<b>Zone d'${sens} atteinte</b><p>Le prix est dans la zone 50 à 88,6 % de l'impulsion H1. J'attends une prise de liquidité M15 puis un changement de caractère.</p>`;
-        else head = `<b>J'attends un repli pour ${n.d === 1 ? 'acheter' : 'vendre'}</b><p>Tendance D1 ${dTxt}. L'impulsion H1 va de ${f(n.set.A)} à ${f(n.set.B)}. La zone d'entrée est entre ${f(L.z50)} et ${f(L.sl)}.</p>`;
-        if (n.set && L && n.stage !== 'used') detail = `<table class="wl sigt"><tr><td>Zone 50 %</td><td>${f(L.z50)}</td></tr><tr><td>61,8 %</td><td>${f(L.z618)}</td></tr><tr><td>Stop prévu (88,6 %)</td><td class="dnc">${f(L.sl)}</td></tr><tr><td>Objectif prévu (127,2 %)</td><td class="upc">${f(L.tp)}</td></tr></table>`;
+      const S = n.struct, open = n.open, bs = n.d === 1 ? 'PDL' : 'PDH';
+      const card = s => { const rr = Math.abs(s.tp - s.e) / Math.abs(s.e - s.sl);
+        return `<b class="${s.d === 1 ? 'upc' : 'dnc'}">Signal ${s.d === 1 ? 'd\'achat' : 'de vente'} en cours · ${esc(s.src)}</b><table class="wl sigt"><tr><td>Entrée</td><td>${f(s.e)}</td></tr><tr><td>Stop</td><td class="dnc">${f(s.sl)}</td></tr><tr><td>Objectif</td><td class="upc">${f(s.tp)}</td></tr><tr><td>Ratio</td><td>${rr.toFixed(2).replace('.', ',')} pour 1</td></tr><tr><td>Depuis</td><td>${esc(FC.fmtTime(s.t, this.settings.tz))}</td></tr></table>
+          <h4>Pourquoi</h4>${s.why.map(w => `<p>${esc(w)}</p>`).join('')}`; };
+      const head = open.length ? open.map(card).join('') : `<b>Pas de signal en ce moment</b>${n.d ? '' : '<p>La tendance D1 n\'est pas claire, donc la méthode reste à l\'écart.</p>'}`;
+      let detail = '';
+      if (n.d) {
+        // structure 1H
+        const sOpen = open.some(s => s.src !== 'Fibo'), up = n.d === 1;
+        let a = '';
+        if (sOpen) a = '<p>Un signal 1H est déjà en cours : j\'attends qu\'il se termine.</p>';
+        else if (!S.T) a = '<p>Pas encore de structure 1H claire.</p>';
+        else if (S.next) a = `<p>${S.pd ? `1. ${S.pd.k} pris à ${f(S.pd.p)} (${esc(FC.fmtTime(S.pd.t, this.settings.tz))}) : c'est fait.` : `1. Le prix doit d'abord prendre le ${bs} à ${f(S.level)}.`}</p><p>2. ${S.next.k} : une bougie 1H doit clôturer ${up ? 'au-dessus de' : 'sous'} ${f(S.next.p)}.</p>`;
+        else a = `<p>${S.pd ? `${S.pd.k} déjà pris à ${f(S.pd.p)}. ` : ''}La structure 1H va dans le sens du Daily. J'attends un repli qui prend la liquidité${S.idm != null ? ` à ${f(S.idm)}` : ''} pour connaître le prochain BOS.</p>`;
+        // Fibo
+        const L = n.levels; let b = '';
+        if (!n.set) b = `<p>Pas encore d'impulsion H1 dans le sens du Daily.</p>`;
+        else if (n.stage === 'used') b = `<p>L'impulsion H1 actuelle a déjà servi. J'attends la prochaine.</p>`;
+        else {
+          b = `<p>Impulsion H1 de ${f(n.set.A)} à ${f(n.set.B)}. ` + (n.stage === 'swept' ? `La liquidité M15 est prise à ${f(n.sweep.lvl)}. J'attends une clôture M15 ${up ? 'au-dessus du dernier sommet' : 'sous le dernier creux'}, tant que le prix reste ${up ? 'sous' : 'au-dessus de'} ${f(L.l382)}.` : n.stage === 'inzone' ? 'Le prix est dans la zone d\'entrée. J\'attends une prise de liquidité M15 puis un changement de caractère.' : `J'attends un repli entre ${f(L.z50)} et ${f(L.sl)}.`) + `</p><p>${n.fpd ? `${n.fpd.k} pris à ${f(n.fpd.p)} dans les dernières 24 h : condition remplie.` : `Il faut aussi la prise du ${bs}${S.level != null ? ` à ${f(S.level)}` : ''}. Sans elle, je ne donne pas le signal.`}</p>
+            <table class="wl sigt"><tr><td>Zone 50 %</td><td>${f(L.z50)}</td></tr><tr><td>61,8 %</td><td>${f(L.z618)}</td></tr><tr><td>Stop prévu (88,6 %)</td><td class="dnc">${f(L.sl)}</td></tr><tr><td>Objectif prévu (127,2 %)</td><td class="upc">${f(L.tp)}</td></tr></table>`;
+        }
+        detail = `<h4>Ce que j'attends en 1H (${sens})</h4>${a}<h4>Ce que j'attends en Fibo (${sens})</h4>${b}`;
       }
       const ctx = `<h4>Contexte</h4><p>Tendance D1 ${dTxt}${n.price != null ? ` · prix ${f(n.price)}` : ''}</p>
         ${n.vwap != null ? `<p>Prix ${n.price >= n.vwap ? 'au-dessus' : 'en dessous'} du VWAP du jour (${f(n.vwap)})${r.volReal ? '' : ', volume estimé'}</p>` : ''}
         ${n.tpo ? `<p>Zone de valeur TPO de la veille : ${f(n.tpo.val)} à ${f(n.tpo.vah)}, POC ${f(n.tpo.poc)}</p>` : ''}
         <p>Supertrend H1 ${n.st === 1 ? 'haussier' : n.st === -1 ? 'baissier' : '—'}</p>`;
       const win = st.n ? Math.round(st.win / st.n * 100) : 0, months = Math.max(1, Math.round((st.to - st.from) / 2629800));
-      const hist = r.sigs.slice().reverse().slice(0, 40).map((s, k) => `<tr data-k="${r.sigs.length - 1 - k}"><td>${esc(FC.fmtTime(s.t, this.settings.tz, false))}</td><td class="${s.d === 1 ? 'upc' : 'dnc'}">${s.d === 1 ? 'Achat' : 'Vente'}</td><td>${f(s.e)}</td><td class="${s.r == null ? '' : s.r > 0 ? 'upc' : 'dnc'}">${s.r == null ? 'en cours' : (s.r >= 0 ? '+' : '') + s.r.toFixed(2).replace('.', ',') + ' R'}</td></tr>`).join('');
+      const hist = r.sigs.slice().reverse().slice(0, 40).map((s, k) => `<tr data-k="${r.sigs.length - 1 - k}"><td>${esc(FC.fmtTime(s.t, this.settings.tz, false))}</td><td class="s ${s.d === 1 ? 'upc' : 'dnc'}">${s.d === 1 ? 'Achat' : 'Vente'}<small>${esc(s.src)}</small></td><td>${f(s.e)}</td><td class="${s.r == null ? '' : s.r > 0 ? 'upc' : 'dnc'}">${s.r == null ? 'en cours' : (s.r >= 0 ? '+' : '') + s.r.toFixed(2).replace('.', ',') + ' R'}</td></tr>`).join('');
+      const sg = (x, k = 2) => (x >= 0 ? '+' : '') + x.toFixed(k).replace('.', ','), line = (nm, o) => o.n ? `<p>${nm} : ${o.n} signaux, ${Math.round(o.win / o.n * 100)} % gagnants, ${sg(o.avgR)} R en moyenne.</p>` : `<p>${nm} : aucun signal terminé.</p>`;
       const has = v.inds.some(i => i.id === 'signals');
       body.innerHTML = `<div class="sh">Signaux · ${esc(sym.replace(/^F_/, ''))}<button id="sgScan">Tous les marchés</button></div>
         <div class="info">${head}${detail}${ctx}
           <p><button class="btn ${has ? '' : 'pri'}" id="sgShow">${has ? 'Retirer du graphique' : 'Afficher sur le graphique'}</button></p>
           <h4>Résultats passés de la méthode sur ${esc(sym.replace(/^F_/, ''))}</h4>
           <p>${st.n} signaux terminés en ${months} mois : ${win} % gagnants, ${st.avgR >= 0 ? '+' : ''}${st.avgR.toFixed(2).replace('.', ',')} R en moyenne, ${st.sumR >= 0 ? '+' : ''}${st.sumR.toFixed(1).replace('.', ',')} R au total, pire baisse ${st.dd.toFixed(1).replace('.', ',')} R. Un R est la somme risquée sur un signal.</p>
+          ${line('Structure 1H', st.S)}${line('Fibo', st.F)}${line('Écartés, faute de prise du PDH/PDL', st.weak)}
           ${st.n < 30 ? '<p>Moins de 30 signaux : ces chiffres disent peu de chose pour l\'instant.</p>' : ''}
         </div>
         <table class="wl" id="sgHist"><thead><tr><th>Date</th><th>Sens</th><th>Entrée</th><th>Résultat</th></tr></thead><tbody>${hist || '<tr><td colspan="4">Aucun signal sur cette période.</td></tr>'}</tbody></table>
-        <div class="info"><h4>À savoir</h4><p>La méthode : tendance D1, impulsion H1, repli 50 à 88,6 %, prise de liquidité et changement de caractère en M15, stop 88,6 %, objectif 127,2 %, sortie au bout de 5 jours.</p>
-        <p>Contrôle sur l'or de 2021 à déc. 2026 : 118 signaux, 42 % gagnants, +0,21 R en moyenne après frais, 7 pertes de suite au pire. Mais des entrées prises au hasard dans le même sens, à quelques jours près, font aussi bien. L'avantage vient donc surtout de la tendance D1 et du moment choisi à quelques jours près, pas du point d'entrée M15.</p>
-        <p>Le VWAP du jour, la zone de valeur TPO de la veille et le Supertrend H1 sont affichés comme contexte. Je les ai testés comme filtres : aucun n'améliore les signaux de façon régulière sur 2021-2023 et 2024-2026.</p>
+        <div class="info"><h4>À savoir</h4><p>Un signal ne sort que dans le sens du Daily, et seulement après la prise du plus bas de la veille (PDL) pour acheter, ou du plus haut (PDH) pour vendre.</p>
+        <p>Structure 1H : PDL ou PDH pris dans les 48 h, puis BOS ou CHoCH 1H. Stop au-delà du retournement, objectif 2 R, sortie au bout de 10 jours.</p>
+        <p>Fibo : PDL ou PDH pris dans les 24 h, impulsion H1, repli 50 à 88,6 %, changement de caractère M15. Stop 88,6 %, objectif 127,2 %, sortie au bout de 5 jours.</p>
+        <p>Contrôle sur l'or de 2021 à déc. 2026, après frais : 116 signaux, 53 % gagnants, +0,51 R en moyenne, 6 pertes de suite au pire. Les 136 signaux écartés font +0,02 R. Des entrées au hasard dans le sens du Daily font +0,22 R.</p>
+        <p>Attention : j'ai choisi ce filtre en regardant ces mêmes données, donc attends-toi à moins bien en vrai. L'écart avec le hasard est net en 2021-2023, plus faible en 2024-2026.</p>
         <p>Aucun signal n'est garanti. La méthode n'a été testée que sur l'or. Teste-la sur un compte démo avant d'y mettre de l'argent.</p>
         <p>${r.source === 'Historique' ? 'Données : historique de l\'or jusqu\'au 3 déc. 2026.' : `Données : ${esc(r.source)}, mises à jour toutes les 5 minutes.`}</p></div>`;
       $('#sgShow', body).onclick = () => { const i = v.inds.find(x => x.id === 'signals'); if (i) v.removeInd(i.uid); else v.addInd('signals'); this.renderSide(); };
@@ -453,8 +464,11 @@
       $('#sgBack', body).onclick = () => { this._sigScan = false; this.renderSide(); };
       $('#scanT tbody', body).onclick = e => { const tr = e.target.closest('tr[data-s]'); if (!tr) return; this._sigScan = false; this.active.setSymbol(tr.dataset.s); this.syncTop(); this.renderSide(); };
       const label = r => {
-        const n = r.now, last = r.sigs[r.sigs.length - 1], dec = r.dec;
-        if (n.stage === 'active' && last && last.status === 'en cours') return [`${last.d === 1 ? 'Achat' : 'Vente'} en cours à ${fmtNum(last.e, dec)}`, last.d === 1 ? 'upc' : 'dnc'];
+        const n = r.now, dec = r.dec;
+        if (n.open.length) { const s = n.open[n.open.length - 1]; return [`${s.d === 1 ? 'Achat' : 'Vente'} ${s.src} en cours à ${fmtNum(s.e, dec)}`, s.d === 1 ? 'upc' : 'dnc']; }
+        if (!n.d) return ['Daily pas clair', ''];
+        if (n.struct.pd && n.struct.next) return [`${n.struct.pd.k} pris, attente ${n.struct.next.k} 1H (${n.d === 1 ? 'achat' : 'vente'})`, ''];
+        if (!n.fpd && !n.struct.pd) return [`Attente du ${n.d === 1 ? 'PDL (achat)' : 'PDH (vente)'}`, ''];
         if (n.stage === 'swept') return [`${n.d === 1 ? 'Achat' : 'Vente'} en préparation`, ''];
         if (n.stage === 'inzone') return [`Zone d'${n.d === 1 ? 'achat' : 'vente'} atteinte`, ''];
         if (n.stage === 'waiting') return [`Attente d'un repli (${n.d === 1 ? 'achat' : 'vente'})`, ''];

@@ -281,9 +281,11 @@
       const ts = this.chart.timeScale(), r = ts.getVisibleLogicalRange() || { from: 0, to: 0 }, th = this.app.colors();
       const x0 = ts.logicalToCoordinate(0), x1 = ts.logicalToCoordinate(1);
       const main = this.main, dec = this.dec != null ? this.dec : 2;
+      // la bibliothèque renvoie 0 entre deux bougies : on calcule la position exacte (heure M15 sur un graphique 1H, 4H, 1J)
+      const X = i => { const k = Math.floor(i), a = ts.logicalToCoordinate(k); return i === k || a == null ? a : a + (i - k) * (ts.logicalToCoordinate(k + 1) - a); };
       return {
         ctx, w: size.width, h: size.height, from: r.from, to: r.to, bs: (x1 != null && x0 != null) ? x1 - x0 : 6, bars: this.bars, tz: this.app.settings.tz,
-        xi: i => ts.logicalToCoordinate(i), x: t => ts.logicalToCoordinate(this.t2i(t)), x2i: x => ts.coordinateToLogical(x),
+        xi: X, x: t => X(this.t2i(t)), x2i: x => ts.coordinateToLogical(x),
         y: p => { const v = main.priceToCoordinate(p); return v == null ? -9999 : v; },
         fmt: v => fmtNum(v, dec), up: th.up, dn: th.dn, acc: th.acc, ink: th.text, ink3: th.text2, bg: th.bg, pane2: th.label,
         touch: this.lastPointer === 'touch', avwap: t => this.avwap(t),

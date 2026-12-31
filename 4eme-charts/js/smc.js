@@ -14,13 +14,12 @@
   const ATRN = 50;
 
   // Structure d'une série de bougies : cassures, état final et sens après chaque bougie
-  function structure(b, n, M, kind, sec) {
+  function structure(b, n, M, PD) {
     const H = i => b[i].high, L = i => b[i].low, all = [], dirs = new Int8Array(n);
     const micro = { 1: [], '-1': [] };                       // petits sommets (1) et petits creux (-1)
     let a = n ? H(0) - L(0) : 0, g = 0, ref = n ? b[0] : null, mh = 0, ml = 0; // lecture bougie par bougie
     let T = 0, prot = null, ext = null, fix = null, taken = null; // T : sens ; prot : point protégé ; ext : extrême ; fix : extrême validé
     let fw = null, pw = null;                                // mèches au-delà de fix et de prot, en attente
-    let day = null, cur = null, prev = null;                 // haut et bas de la veille
     const top = (i0, i1) => { let k = i0; for (let j = i0; j <= i1; j++) if (H(j) >= H(k)) k = j; return { i: k, p: H(k) }; };
     const bot = (i0, i1) => { let k = i0; for (let j = i0; j <= i1; j++) if (L(j) <= L(k)) k = j; return { i: k, p: L(k) }; };
     const far = (s, i0, i1) => s === 1 ? top(i0, i1) : bot(i0, i1); // extrême du côté s
@@ -32,12 +31,16 @@
       const s = T, hit = (q, j0) => { for (let j = j0; j <= i; j++) if (beyond(-s, s === 1 ? L(j) : H(j), q.p)) return j; return -1; };
       const q = idmOf(e); if (q) { const at = hit(q, e.i + 1); if (at >= 0) return { from: q.i, p: q.p, at, k: 'IDM' }; }
       for (const r of micro[-s]) if (r.i > e.i) { const at = hit(r, r.i + 1); if (at >= 0) return { from: r.i, p: r.p, at, k: 'Liq.' }; }
-      return null;
+      return pdIn(s, e.i + 1, i);
     };
+    // PDL (s = 1) ou PDH (s = -1) pris pour la première fois de la journée entre deux bougies ; la prise la plus récente compte
+    function pdIn(s, j0, j1) {
+      if (PD) for (let j = j1; j >= j0; j--) if (s === 1 ? PD.xl[j] : PD.xh[j]) { const f = s === 1 ? PD.li[j] : PD.hi[j]; return { from: f >= 0 ? f : j, p: s === 1 ? PD.l[j] : PD.h[j], at: j, k: s === 1 ? 'PDL' : 'PDH' }; }
+      return null;
+    }
     for (let i = 0; i < n; i++) {
       const x = b[i];
       if (i) { const pc = b[i - 1].close; a += (Math.max(x.high - x.low, Math.abs(x.high - pc), Math.abs(x.low - pc)) - a) / Math.min(ATRN, i + 1); }
-      if (sec < 86400) { const k = FC.dayKey(x.time, kind); if (k !== day) { day = k; prev = cur; cur = { h: { i, p: x.high }, l: { i, p: x.low } }; } else { if (x.high > cur.h.p) cur.h = { i, p: x.high }; if (x.low < cur.l.p) cur.l = { i, p: x.low }; } }
       // petits sommets et creux : la bougie prend le bas (ou le haut) de la précédente ; les bougies intérieures ne comptent pas
       if (i) {
         const hiT = x.high > ref.high, loT = x.low < ref.low;
@@ -67,15 +70,16 @@
         if (pw && i > pw.i && Math.abs(far(s, pw.i, i).p - pw.p) >= M * a) { prot = pw; pw = null; }
         if (fix) {
           if (beyond(s, tip, (fw || fix).p)) { if (i - fix.i <= 3) { ext = { i, p: tip }; fix = null; taken = null; fw = null; } else fw = { i, p: tip }; }
-          if (fw && i > fw.i && Math.abs(fw.p - far(-s, fw.i, i).p) >= M * a) { const q = takenAfter(fw, i); if (q) { fix = ext = fw; taken = q; fw = null; } }
+          if (fw && i > fw.i && Math.abs(fw.p - far(-s, fw.i, i).p) >= M * a) { const q = takenAfter(fw, i); if (q) { fix = ext = fw; taken = pdIn(s, fw.i + 1, i) || q; fw = null; } }
         } else if (beyond(s, tip, ext.p)) ext = { i, p: tip };
-        if (!fix && i > ext.i && Math.abs(ext.p - far(-s, ext.i, i).p) >= M * a) { taken = takenAfter(ext, i); if (taken) fix = ext; }
-        if (fix && taken && prev) { const q = s === 1 ? prev.l : prev.h; if (q.i > prot.i && i > fix.i && q.i < i && beyond(-s, back, q.p) && beyond(-s, q.p, taken.p)) taken = { from: q.i, p: q.p, at: i, k: s === 1 ? 'PDL' : 'PDH' }; }
+        if (!fix && i > ext.i && Math.abs(ext.p - far(-s, ext.i, i).p) >= M * a) { taken = takenAfter(ext, i); if (taken) { fix = ext; taken = pdIn(s, ext.i + 1, i) || taken; } }
+        if (fix && i > fix.i) taken = pdIn(s, i, i) || taken;                // le PDL ou le PDH passe avant l'IDM
       }
       dirs[i] = T;
     }
     // liquidité d'un CHoCH : dernier sommet (ou creux) dépassé par l'extrême avant le retournement
     function liqOf(d, i0, e) {
+      const pd = pdIn(d, i0 + 1, e.i); if (pd) return pd;
       const m = micro[-d]; let best = null;
       for (let k = m.length - 1; k >= 0 && m[k].i > i0; k--) { const q = m[k]; if (q.i < e.i && beyond(-d, e.p, q.p) && (!best || beyond(-d, q.p, best.p))) best = q; }
       if (!best) return null;
@@ -92,8 +96,8 @@
   }
 
   function run(b, D, o) {
-    const n = o.closed != null ? o.closed : b.length, M = o.m || 3, kind = o.kind || 'fx', trend = dailyAt(D), end = o.sec >= 86400 ? 129600 : o.sec; // en Daily, la bougie qui casse compte aussi (vendredi compris)
-    const r = structure(b, n, M, kind, o.sec); let j = 0, dir = 0;
+    const n = o.closed != null ? o.closed : b.length, M = o.m || 3, trend = dailyAt(D), end = o.sec >= 86400 ? 129600 : o.sec; // en Daily, la bougie qui casse compte aussi (vendredi compris)
+    const r = structure(b, n, M, o.sec < 86400 ? FC.prevDay(b, D) : null); let j = 0, dir = 0;
     for (const s of r.all) { s.dir = trend(s.t + end); s.real = s.dir === s.d; }
     dir = !n ? 0 : trend(b[n - 1].time + end);
     for (const s of r.all) { let ob = null; const e = s.exti; for (j = e; j >= Math.max(0, e - 6); j--) if (s.d === 1 ? b[j].close < b[j].open : b[j].close > b[j].open) { ob = { i: j, h: b[j].high, l: b[j].low }; break; } s.ob = ob; }
@@ -106,6 +110,12 @@
     if (busy.has(sym)) return;
     busy.set(sym, FC.data.load(sym, '1D').then(r => { days.set(sym, { bars: r.bars, at: Date.now(), live: r.live }); bad.delete(sym); }).catch(() => { bad.set(sym, Date.now()); })
       .then(() => { busy.delete(sym); FC.app && FC.app.views.forEach(v => { if (v.st.sym === sym) v.schedCalc(true); }); }));
+  }
+
+  function daily(sym) { // bougies D1 du marché, ou null le temps de les lire
+    const D = days.get(sym);
+    if (!D || (D.live && Date.now() - D.at > 30 * 60000)) { if (!bad.has(sym) || Date.now() - bad.get(sym) > 60000) loadD(sym); }
+    return D ? D.bars : null;
   }
 
   const mid = (g, x0, x1) => (Math.max(x0, 0) + Math.min(x1, g.w)) / 2; // l'étiquette reste dans la partie visible
@@ -123,14 +133,13 @@
     plots: [{ k: 'up', l: 'Haussier', c: '#089981' }, { k: 'dn', l: 'Baissier', c: '#f23645' }, { k: 'liq', l: 'Liquidité', c: '#ff9800' }, { k: 'weak', l: 'Contre le Daily', c: '#787b86' }].map(q => Object.assign(q, { type: 'line', w: 1, nolegend: true })),
     calc(b, p, ctx) {
       if (ctx.tfSec > 86400) return { msg: 'L\'analyse suit le Daily : choisis une unité de 1 jour ou moins.' };
-      const D = days.get(ctx.sym);
-      if (!D || (D.live && Date.now() - D.at > 30 * 60000)) { if (!bad.has(ctx.sym) || Date.now() - bad.get(ctx.sym) > 60000) loadD(ctx.sym); }
+      daily(ctx.sym); const D = days.get(ctx.sym);
       if (!D) return { msg: bad.has(ctx.sym) ? 'il manque les bougies Daily de ce marché' : 'Lecture du Daily…' };
       if (b.length < 30) return { msg: 'pas assez de bougies' };
       const N = b.length, closed = b[N - 1].time + ctx.tfSec <= Date.now() / 1000 ? N : N - 1, m = isFinite(+p.m) ? Math.max(0.5, +p.m) : 3;
       const key = [ctx.sym, ctx.tfSec, m, b[0].time, b[closed - 1].time, b[closed - 1].close, closed, D.at].join('|');
       let r = memo.get(key);
-      if (!r) { r = run(b, D.bars, { m, kind: ctx.kind, sec: ctx.tfSec, closed }); if (memo.size > 12) memo.delete(memo.keys().next().value); memo.set(key, r); }
+      if (!r) { r = run(b, D.bars, { m, sec: ctx.tfSec, closed }); if (memo.size > 12) memo.delete(memo.keys().next().value); memo.set(key, r); }
       const list = (p.anti ? r.all : r.all.filter(s => s.real)).slice(-p.n), last = r.all.filter(s => s.real).pop();
       const w = r.now, dec = FC.detectDec(b), up = w.dir === 1, name = d => d === 1 ? 'haussier' : 'baissier', f = v => FC.fmtNum(v, dec);
       const next = !w.dir || !w.T ? null : w.T !== w.dir ? { q: w.prot, t: 'CHoCH' } : w.fix ? { q: w.fix, t: 'BOS' } : null;
@@ -179,5 +188,5 @@
     }
   };
 
-  FC.smc = { run };
+  FC.smc = { run, daily };
 })(window.FC);

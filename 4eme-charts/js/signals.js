@@ -1,14 +1,16 @@
-/* 4eme Charts — signaux d'achat et de vente par analyse fractale
-   Méthode « Fibo fractal D1 · H1 · M15 » (variante retenue dans les tests sur l'or) :
-   1) Tendance D1 = sens de la dernière cassure de structure (ZigZag ATR, K = 3)
-   2) Impulsion H1 dans ce sens, repli vers la zone 50 à 88,6 %
-   3) M15 : prise de liquidité sous le dernier creux (ou au-dessus du dernier sommet),
-      puis clôture au-delà du dernier sommet M15 (changement de caractère), prix encore sous le 38,2 %
-   4) Stop au-delà du 88,6 %, objectif 127,2 % de l'impulsion H1, sortie au bout de 5 jours
-   Le VWAP du jour, la zone de valeur TPO de la veille et le Supertrend H1 sont donnés comme contexte (testés : aucun n'aide de façon régulière).  */
+/* 4eme Charts — signaux d'achat et de vente
+   Règle commune : dans le sens de la tendance D1, et seulement APRÈS la prise du PDL (achat) ou du PDH (vente).
+   A) Structure 1H (js/smc.js) : BOS ou CHoCH 1H, PDL/PDH pris dans les 48 h avant ; entrée à la clôture de la bougie 1H,
+      stop au-delà du retournement, objectif 2 fois le risque, sortie au bout de 10 jours.
+   B) Fibo fractal D1 · H1 · M15, PDL/PDH pris dans les 24 h avant :
+      1) impulsion H1 dans le sens D1 (ZigZag ATR, K = 3), repli vers la zone 50 à 88,6 %
+      2) M15 : prise de liquidité puis clôture au-delà du dernier sommet ou creux, prix encore sous le 38,2 %
+      3) stop au-delà du 88,6 %, objectif 127,2 % de l'impulsion H1, sortie au bout de 5 jours
+   Les signaux sans prise du PDL/PDH sont calculés mais mis de côté (« weak »).  */
 (function (FC) {
   'use strict';
   const K = 3, ATRN = 14, STOP = 0.886, ZONE = 0.5, MAXE = 0.382, TGT = 1.272, TIMEOUT = 480;
+  const S_RR = 2, S_TIMEOUT = 960, S_PD = 192, F_PD = 96; // en bougies M15
 
   function closeTimes(b, sec) { const n = b.length, o = new Array(n); for (let i = 0; i < n; i++) o[i] = i + 1 < n ? Math.min(b[i + 1].time, b[i].time + sec * 1.5) : b[i].time + sec; return o; }
 
@@ -106,6 +108,7 @@
     const vwap = new Float64Array(m.length); { let key = null, pv = 0, vv = 0; for (let i = 0; i < m.length; i++) { const k = FC.dayKey(m[i].time, kind); if (k !== key) { key = k; pv = 0; vv = 0; } const tp = (m[i].high + m[i].low + m[i].close) / 3, w = vol[i] || 1e-9; pv += tp * w; vv += w; vwap[i] = pv / vv; } }
     const tpo = tpoDays(m, kind);
     const used = new Set(), sweep = new Map(), sigs = [];
+    const mEnd = opt.mClosed != null ? opt.mClosed : m.length; // pas d'entrée sur une bougie M15 encore ouverte
     let pos = null, iD = -1, iH = -1, lastFL = null, lastFH = null, ctxNow = null;
     for (let i = 0; i < m.length; i++) {
       const x = m[i], tEnd = x.time + 900;
@@ -123,7 +126,7 @@
         const d = dTrend[iD];
         const set = d ? h1Setup(zH.piv, zH.st[iH], d, h) : null;
         ctx = { d, set, iD, iH };
-        if (!pos && d && set && !used.has(set.sid + ':' + d)) {
+        if (!pos && d && set && i < mEnd && !used.has(set.sid + ':' + d)) {
           const key = set.sid + ':' + d, rng = set.B - set.A, lv = f => set.B - f * rng;
           const sl = lv(STOP), z50 = lv(ZONE), l382 = lv(MAXE);
           let e = null;
@@ -150,7 +153,7 @@
               conf.push({ k: 'st', t: `Supertrend H1 ${stH[iH] === 1 ? 'haussier' : 'baissier'}` });
               const retr = d === 1 ? (set.B - sw.ext) / rng : (set.B - sw.ext) / rng;
               pos = {
-                id: x.time + ':' + d, d, i, t: x.time, e, sl, tp, A: set.A, B: set.B, At: set.At, Bt: set.Bt, sweepT: sw.t, sweepLvl: sw.lvl, retr,
+                id: x.time + ':' + d, src: 'Fibo', d, i, t: x.time, e, sl, tp, A: set.A, B: set.B, At: set.At, Bt: set.Bt, sweepT: sw.t, sweepLvl: sw.lvl, retr,
                 status: 'en cours', r: null, conf, q: qa ? 'A' : 'B',
                 why: [
                   `Tendance D1 ${d === 1 ? 'haussière' : 'baissière'} : la dernière cassure de structure journalière va vers le ${d === 1 ? 'haut' : 'bas'}.`,
@@ -170,11 +173,41 @@
         if (H > m[j - 1].high && H > m[j - 2].high && H > m[j + 1].high && H > m[j + 2].high) lastFH = { p: H, j };
       }
     }
+    // prise du PDL (achat) ou du PDH (vente) dans les w bougies M15 qui finissent en i
+    const PD = FC.prevDay(m, D);
+    const pdTaken = (i, d, w) => { for (let j = i; j > i - w && j > 0; j--) if (d === 1 ? m[j].low < PD.l[j] : m[j].high > PD.h[j]) return { p: d === 1 ? PD.l[j] : PD.h[j], t: m[j].time, k: d === 1 ? 'PDL' : 'PDH' }; return null; };
+    const pdText = q => `${q.k === 'PDL' ? 'Plus bas' : 'Plus haut'} de la veille (${q.k}) pris à ${FC.fmtNum(q.p, opt.dec)} avant le signal : la liquidité est prise.`;
+    sigs.forEach(s => { s.pd = pdTaken(s.i, s.d, F_PD); if (s.pd) s.why.splice(1, 0, pdText(s.pd)); });
+    // signaux de structure 1H
+    const sm = FC.smc.run(h, D, { m: 3, sec: 3600, closed: opt.hClosed }), sSigs = [], busy = { true: -1, false: -1 }; // une position à la fois ; un signal écarté ne bloque pas un vrai signal
+    let from = 0;
+    for (const q of sm.all) {
+      if (!q.real) continue;
+      const tE = q.t + 3600; while (from < m.length && m[from].time < tE) from++;
+      const i = from - 1; if (i < 0 || m[i].time < tE - 3600) continue; // pas de M15 pour cette heure
+      const pd = pdTaken(i, q.d, S_PD); if (i < busy[!!pd]) continue;
+      const e = h[q.i].close, sl = q.ext - q.d * 0.05 * Math.abs(q.p - q.ext), risk = Math.abs(e - sl); if (!(risk > 0)) continue;
+      const nm = q.ch ? 'CHoCH' : 'BOS', up = q.d === 1;
+      const s = { id: 'S' + q.t + ':' + q.d, src: nm + ' 1H', d: q.d, i, t: m[i].time, e, sl, tp: e + q.d * S_RR * risk, status: 'en cours', r: null, pd, conf: [], why: [
+        `Tendance D1 ${up ? 'haussière' : 'baissière'}.`,
+        `${nm} 1H : une bougie 1H a clôturé ${up ? 'au-dessus de' : 'sous'} ${FC.fmtNum(q.p, opt.dec)}${q.ch ? ', la structure 1H revient dans le sens du Daily' : ', la structure 1H continue dans le sens du Daily'}.`,
+        `Stop au-delà du retournement (${FC.fmtNum(q.ext, opt.dec)}), objectif 2 fois le risque.`] };
+      if (pd) s.why.splice(1, 0, pdText(pd));
+      s.conf.push({ k: 'vwap', t: `Prix ${e >= vwap[i] ? 'au-dessus' : 'en dessous'} du VWAP du jour (${FC.fmtNum(vwap[i], opt.dec)})` });
+      let j = i + 1;
+      for (; j < m.length; j++) {
+        const x = m[j]; let ex = null, how = '';
+        if (up ? x.low <= sl : x.high >= sl) { ex = sl; how = 'stop'; } else if (up ? x.high >= s.tp : x.low <= s.tp) { ex = s.tp; how = 'objectif'; } else if (j - i >= S_TIMEOUT) { ex = x.close; how = 'temps'; }
+        if (ex != null) { s.exitT = x.time; s.exit = ex; s.how = how; s.r = s.d * (ex - e) / risk; s.status = 'fini'; break; }
+      }
+      busy[!!pd] = j; sSigs.push(s);
+    }
+    const every = sigs.concat(sSigs).sort((a, b) => a.t - b.t), kept = every.filter(s => s.pd), weak = every.filter(s => !s.pd);
     // état du jour
     const now = { d: 0, set: null, stage: 'none', price: m.length ? m[m.length - 1].close : null, t: m.length ? m[m.length - 1].time : 0 };
     if (ctxNow) {
       now.d = ctxNow.d; now.set = ctxNow.set;
-      if (pos) now.stage = 'active';
+      if (pos) now.stage = 'used';
       else if (ctxNow.set) {
         const s = ctxNow.set, rng = s.B - s.A, key = s.sid + ':' + ctxNow.d, lv = f => s.B - f * rng;
         now.levels = { z50: lv(ZONE), z618: lv(0.618), sl: lv(STOP), l382: lv(MAXE), tp: s.A + TGT * rng };
@@ -186,12 +219,18 @@
     now.vwap = m.length ? vwap[m.length - 1] : null;
     now.tpo = tpo.prevOf(FC.dayKey(now.t, kind));
     now.st = h.length ? stH[h.length - 1] : 0;
-    const fin = sigs.filter(s => s.status === 'fini');
+    const nS = sm.now, L0 = m.length - 1, nx = !nS.dir || !nS.T ? null : nS.T !== nS.dir ? { p: nS.prot.p, k: 'CHoCH' } : nS.fix ? { p: nS.fix.p, k: 'BOS' } : null;
+    now.struct = { d: nS.dir, T: nS.T, next: nx, idm: nS.idm && !nS.taken ? nS.idm.p : null, pd: nS.dir && L0 > 0 ? pdTaken(L0, nS.dir, S_PD) : null, level: L0 > 0 && nS.dir ? (nS.dir === 1 ? PD.l[L0] : PD.h[L0]) : null };
+    now.fpd = now.d && L0 > 0 ? pdTaken(L0, now.d, F_PD) : null;
+    now.open = kept.filter(s => s.status === 'en cours');
+    const mk = L => { const f = L.filter(s => s.status === 'fini'), o = { n: f.length, win: f.filter(s => s.r > 0).length, sumR: f.reduce((a, s) => a + s.r, 0) }; o.avgR = o.n ? o.sumR / o.n : 0; return o; };
+    const fin = kept.filter(s => s.status === 'fini').sort((a, b) => a.exitT - b.exitT);
     const stats = { n: fin.length, win: fin.filter(s => s.r > 0).length, sumR: fin.reduce((a, s) => a + s.r, 0) };
     stats.avgR = fin.length ? stats.sumR / fin.length : 0;
     let eq = 0, peak = 0, dd = 0; fin.forEach(s => { eq += s.r; peak = Math.max(peak, eq); dd = Math.max(dd, peak - eq); }); stats.dd = dd;
     stats.from = m.length ? m[0].time : 0; stats.to = now.t;
-    return { sigs, now, stats };
+    stats.S = mk(kept.filter(s => s.src !== 'Fibo')); stats.F = mk(kept.filter(s => s.src === 'Fibo')); stats.weak = mk(weak);
+    return { sigs: kept, weak, now, stats };
   }
 
   // ---------- chargement et cache ----------
@@ -205,12 +244,13 @@
       const [m, h, D] = await Promise.all([FC.data.load(symId, '15'), FC.data.load(symId, '60'), FC.data.load(symId, '1D')]);
       const extend = async (res, pages) => { for (let k = 0; k < pages && res.loadMore && res.bars.length; k++) { try { const first = res.bars[0].time; const older = (await res.loadMore(first)).filter(b => b.time < first); if (!older.length) break; res.bars = older.concat(res.bars); } catch (e) { break; } } };
       if (m.live) await Promise.all([extend(m, m.source === 'Binance' ? 9 : 4), extend(h, m.source === 'Binance' ? 6 : 1)]);
-      const r = run(m.bars, h.bars, D.bars, { kind: sym.kind, volReal: m.volReal, dec: m.dec != null ? m.dec : 2 });
+      const shut = (a, sec) => a.length && a[a.length - 1].time + sec > Date.now() / 1000 ? a.length - 1 : a.length;
+      const r = run(m.bars, h.bars, D.bars, { kind: sym.kind, volReal: m.volReal, dec: m.dec != null ? m.dec : 2, hClosed: shut(h.bars, 3600), mClosed: shut(m.bars, 900) });
       r.at = Date.now(); r.live = m.live; r.source = m.source; r.dec = m.dec != null ? m.dec : 2; r.sym = symId; r.volReal = m.volReal;
       const old = cache.get(symId);
       if (old && r.live) {
         const known = new Set(old.sigs.map(s => s.id));
-        r.sigs.filter(s => !known.has(s.id)).forEach(s => { FC.toast(`Nouveau signal ${s.d === 1 ? 'd\'achat' : 'de vente'} sur ${symId} à ${FC.fmtNum(s.e, r.dec)}`, 'alert', 12000); FC.beep(); });
+        r.sigs.filter(s => !known.has(s.id)).forEach(s => { FC.toast(`Nouveau signal ${s.d === 1 ? 'd\'achat' : 'de vente'} (${s.src}) sur ${symId} à ${FC.fmtNum(s.e, r.dec)}`, 'alert', 12000); FC.beep(); });
       }
       cache.set(symId, r);
       return r;
@@ -223,8 +263,8 @@
 
   // ---------- indicateur : signaux sur le graphique ----------
   FC.IND.signals = {
-    id: 'signals', name: 'Signaux Fibo fractal (D1, H1, M15)', short: 'Signaux', cat: 'Signaux', overlay: true, custom: true,
-    inputs: [{ k: 'past', l: 'Afficher les signaux passés', d: true, t: 'bool' }, { k: 'lv', l: 'Afficher les niveaux de l\'impulsion H1 suivie', d: true, t: 'bool' }, { k: 'n', l: 'Nombre de signaux passés', d: 30, t: 'num', min: 1 }],
+    id: 'signals', name: 'Signaux après prise du PDH/PDL (BOS, CHoCH 1H et Fibo)', short: 'Signaux', cat: 'Signaux', overlay: true, custom: true,
+    inputs: [{ k: 'past', l: 'Afficher les signaux passés', d: true, t: 'bool' }, { k: 'lv', l: 'Afficher les niveaux de l\'impulsion H1 suivie', d: true, t: 'bool' }, { k: 'weak', l: 'Montrer en gris les signaux écartés (sans prise du PDH/PDL)', d: false, t: 'bool' }, { k: 'n', l: 'Nombre de signaux passés', d: 30, t: 'num', min: 1 }],
     plots: [{ k: 'buy', l: 'Achat', c: '#089981', type: 'line', w: 1, nolegend: true }, { k: 'sell', l: 'Vente', c: '#f23645', type: 'line', w: 1, nolegend: true }, { k: 'lvl', l: 'Niveaux Fibo', c: '#ff9800', type: 'line', w: 1, nolegend: true }],
     calc(b, p, ctx) {
       const r = cache.get(ctx.sym);
@@ -234,18 +274,20 @@
         return { msg: 'Analyse en cours…' };
       }
       if (!b.length) return {};
-      const lastT = b[b.length - 1].time, replay = lastT < r.now.t - 60;
+      const lastT = b[b.length - 1].time + Math.max(0, (ctx.tfSec || 60) - 1), replay = lastT < r.now.t - 60; // jusqu'à la fin de la dernière bougie
       const times = b.map(x => x.time);
       const barAt = t => { let lo = 0, hi = times.length - 1; if (t < times[0]) return -1; while (hi - lo > 1) { const mI = (lo + hi) >> 1; if (times[mI] <= t) lo = mI; else hi = mI; } return times[hi] <= t ? hi : lo; };
       let list = r.sigs.filter(s => s.t <= lastT);
       if (!p.past) list = list.filter(s => s.status === 'en cours' || (s.exitT && s.exitT > lastT));
       list = list.slice(-p.n);
       const markers = [];
+      const weak = p.weak ? r.weak.filter(s => s.t <= lastT).slice(-p.n) : [];
       list.forEach(s => { const k = barAt(s.t); if (k >= 0) markers.push({ time: times[k], position: s.d === 1 ? 'belowBar' : 'aboveBar', color: s.d === 1 ? '#089981' : '#f23645', shape: s.d === 1 ? 'arrowUp' : 'arrowDown', text: s.d === 1 ? 'Achat' : 'Vente' }); });
-      return { list, markers, now: replay ? null : r.now, lastT, dec: r.dec, msg: replay ? 'relecture : signaux connus à cette date' : '' };
+      return { list, weak, markers, now: replay ? null : r.now, lastT, dec: r.dec, msg: replay ? 'relecture : signaux connus à cette date' : '' };
     },
     paint(g, r, p, cols) {
       if (!r.list) return; const c = g.ctx; c.font = '11px Inter,sans-serif';
+      for (const s of r.weak || []) { const x0 = g.x(s.t); if (x0 < 0 || x0 > g.w) continue; c.fillStyle = '#787b86'; c.textAlign = 'center'; c.textBaseline = s.d === 1 ? 'top' : 'bottom'; c.fillText(`écarté (${s.src})`, x0, g.y(s.sl)); }
       for (const s of r.list) {
         const done = s.exitT && s.exitT <= r.lastT;
         const x0 = g.x(s.t), x1 = done ? g.x(s.exitT) : g.w; if (x1 < 0 || x0 > g.w) continue;
@@ -255,10 +297,10 @@
         c.strokeStyle = s.d === 1 ? cols.buy : cols.sell; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x0, ye); c.lineTo(x0 + w, ye); c.stroke();
         c.textAlign = 'left'; c.textBaseline = 'bottom'; c.fillStyle = s.d === 1 ? cols.buy : cols.sell;
         const res = done ? ` · ${s.r >= 0 ? '+' : ''}${s.r.toFixed(2).replace('.', ',')} R` : ' · en cours';
-        if (w > 40 || !done) c.fillText(`${s.d === 1 ? 'Achat' : 'Vente'} ${g.fmt(s.e)}${res}`, x0 + 3, Math.min(ye, s.d === 1 ? yt : ys) - 2);
+        if (w > 40 || !done) c.fillText(`${s.d === 1 ? 'Achat' : 'Vente'} ${s.src} ${g.fmt(s.e)}${res}`, x0 + 3, Math.min(ye, s.d === 1 ? yt : ys) - 2);
       }
       const n = r.now;
-      if (p.lv && n && n.set && n.levels && n.stage !== 'active') {
+      if (p.lv && n && n.set && n.levels && n.fpd && n.stage !== 'used' && !n.open.length) {
         const s = n.set, x0 = Math.max(0, g.x(s.At)), L = [[s.A, '0 %'], [s.B, '100 %'], [n.levels.z50, '50 %'], [n.levels.z618, '61,8 %'], [n.levels.sl, '88,6 % stop'], [n.levels.tp, '127,2 % objectif']];
         c.setLineDash([4, 4]); c.lineWidth = 1;
         L.forEach(([v, t], k) => { const y = g.y(v); c.strokeStyle = k === 4 ? g.dn : k === 5 ? g.up : cols.lvl; c.beginPath(); c.moveTo(x0, y); c.lineTo(g.w, y); c.stroke(); c.fillStyle = c.strokeStyle; c.textAlign = 'right'; c.textBaseline = 'bottom'; c.fillText(`${t} ${g.fmt(v)}`, g.w - 4, y - 2); });

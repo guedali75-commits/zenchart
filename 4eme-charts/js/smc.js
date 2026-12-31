@@ -1,13 +1,13 @@
 /* 4eme Charts — analyse ICT / SMC : le vrai BOS dans le sens du Daily
    1) Tendance Daily : sens de la dernière cassure de structure D1 (même calcul que les signaux), sur bougies D1 closes
    2) Structure de l'unité affichée : sommets et creux ZigZag ATR ; un point ne compte qu'une fois confirmé
-   3) Prise de liquidité APRÈS le point à casser : la mèche passe un creux (ou un sommet) visible, égal ou celui de la veille,
-      puis le prix clôture de nouveau du bon côté en 3 bougies au plus
+   3) Prise de liquidité APRÈS le point à casser : le prix passe un creux (ou un sommet) visible, égal ou celui de la veille,
+      puis revient clôturer du bon côté (en option : en quelques bougies au plus)
    4) Vrai BOS : clôture au-delà du dernier point haut (Daily haussier) ou du dernier point bas (Daily baissier)
    Tout est calculé bougie après bougie, sur bougies closes : un BOS tracé ne bouge plus.                                       */
 (function (FC) {
   'use strict';
-  const RECLAIM = 3, ATRN = 14;
+  const ATRN = 14;
 
   function dailyAt(D) { // sens du Daily connu à l'instant t
     const z = FC.signals.zz(D), close = FC.signals.closeTimes(D, 86400), dir = z.st.map(s => FC.signals.trendDir(z.piv, s));
@@ -15,14 +15,15 @@
   }
 
   function run(b, D, o) {
-    const n = o.closed != null ? o.closed : b.length, K = o.k || 2, F = o.f || 3, kind = o.kind || 'fx', sec = o.sec, all = [];
+    const n = o.closed != null ? o.closed : b.length, K = o.k || 3, F = o.f || 3, back0 = o.reclaim > 0 ? o.reclaim : Infinity, kind = o.kind || 'fx', sec = o.sec, all = [];
     const trend = dailyAt(D);
     let a = n ? b[0].high - b[0].low : 0;
     // ZigZag de structure
     let d = 0, hi = n ? b[0].high : 0, lo = n ? b[0].low : 0, hx = 0, lx = 0, ext = 0, ei = 0;
     const last = { 1: null, '-1': null };            // dernier sommet (1) et dernier creux (-1) confirmés
     const pools = { 1: [], '-1': [] };               // liquidité encore en place : sommets (1), creux (-1)
-    const sweeps = { 1: null, '-1': null };          // dernière prise validée : sous les creux => sert un BOS haussier (1)
+    const taken = { 1: [], '-1': [] };               // prises validées : sous les creux => sert un BOS haussier (1)
+    const sweepOf = (s, P) => { let w = null; for (const e of taken[s]) if (e.i > P.i && (!w || (s === 1 ? e.q.p < w.q.p : e.q.p > w.q.p))) w = e; return w && { from: w.q.i, p: w.q.p, src: w.q.src, eq: w.q.eq != null, at: w.i }; };
     const pend = { 1: [], '-1': [] };
     let day = null, dH = -Infinity, dL = Infinity, dHi = 0, dLi = 0, dir = 0;
     const setPivot = (typ, i, p) => { last[typ] = { i, p, broken: false }; };
@@ -45,16 +46,15 @@
       for (const s of [1, -1]) { // s = sens du BOS servi ; la liquidité prise est du côté opposé (-s)
         const t = -s, beyond = q => s === 1 ? x.low < q.p : x.high > q.p, back = q => s === 1 ? x.close > q.p : x.close < q.p;
         for (let j = pools[t].length - 1; j >= 0; j--) { const q = pools[t][j]; if (q.i < i && beyond(q)) { pools[t].splice(j, 1); pend[s].push({ q, i }); } }
-        let best = null;
-        pend[s] = pend[s].filter(e => { if (back(e.q)) { if (!best || (s === 1 ? e.q.p < best.q.p : e.q.p > best.q.p)) best = e; return false; } return i - e.i < RECLAIM - 1; });
-        if (best) sweeps[s] = { i, from: best.q.i, p: best.q.p, src: best.q.src, eq: best.q.eq != null, at: best.i };
+        pend[s] = pend[s].filter(e => { if (back(e.q)) { taken[s].push(e); return false; } return i - e.i < back0 - 1; });
+        if (taken[s].length > 60) taken[s].splice(0, 20);
       }
       // cassures, sur clôture
       for (const s of [1, -1]) {
         const P = last[s]; if (!P || P.broken) continue;
         if (s === 1 ? x.close > P.p : x.close < P.p) {
           P.broken = true;
-          const sw = sweeps[s] && sweeps[s].at > P.i ? sweeps[s] : null;
+          const sw = sweepOf(s, P);
           let e = P.i + 1 <= i ? P.i + 1 : i; for (let j = e; j <= i; j++) if (s === 1 ? b[j].low < b[e].low : b[j].high > b[e].high) e = j;
           let ob = null; for (let j = e; j >= Math.max(P.i, e - 6); j--) if (s === 1 ? b[j].close < b[j].open : b[j].close > b[j].open) { ob = { i: j, h: b[j].high, l: b[j].low }; break; }
           all.push({ d: s, i, t: x.time, from: P.i, p: P.p, sweep: sw, ext: s === 1 ? b[e].low : b[e].high, exti: e, dir, ob, real: !!sw && dir === s });
@@ -77,7 +77,7 @@
     // situation actuelle
     const now = { dir, price: n ? b[n - 1].close : null, level: null, swept: null, liq: null };
     if (dir) {
-      const P = last[dir]; if (P && !P.broken) { now.level = P; const sw = sweeps[dir]; if (sw && sw.at > P.i) now.swept = sw; }
+      const P = last[dir]; if (P && !P.broken) { now.level = P; now.swept = sweepOf(dir, P); }
       const Q = pools[-dir].filter(q => dir === 1 ? q.p < now.price : q.p > now.price).sort((u, v) => dir === 1 ? v.p - u.p : u.p - v.p); now.liq = Q[0] || null;
     }
     return { all, now };
@@ -99,6 +99,7 @@
       OPT('n', 'Nombre de BOS affichés', 8, 'num', { min: 1 }),
       OPT('k', 'Taille de la structure (en ATR)', 3, 'num', { min: 1, step: 0.5 }),
       OPT('f', 'Force d\'un creux ou sommet (bougies de chaque côté)', 3, 'num', { min: 1 }),
+      OPT('rc', 'Retour exigé après la prise de liquidité (bougies, 0 = libre)', 0, 'num', { min: 0 }),
       OPT('liq', 'Montrer la liquidité prise', true, 'bool'),
       OPT('next', 'Montrer le prochain BOS attendu', true, 'bool'),
       OPT('ob', 'Montrer l\'order block du dernier BOS', true, 'bool'),
@@ -111,10 +112,10 @@
       if (!D || (D.live && Date.now() - D.at > 30 * 60000)) { if (!bad.has(ctx.sym) || Date.now() - bad.get(ctx.sym) > 60000) loadD(ctx.sym); }
       if (!D) return { msg: bad.has(ctx.sym) ? 'il manque les bougies Daily de ce marché' : 'Lecture du Daily…' };
       if (b.length < 30) return { msg: 'pas assez de bougies' };
-      const N = b.length, closed = b[N - 1].time + ctx.tfSec <= Date.now() / 1000 ? N : N - 1, f = Math.max(1, Math.round(p.f)), k = Math.max(0.5, +p.k || 3);
-      const key = [ctx.sym, ctx.tfSec, k, f, b[0].time, b[closed - 1].time, b[closed - 1].close, closed, D.at].join('|');
+      const N = b.length, closed = b[N - 1].time + ctx.tfSec <= Date.now() / 1000 ? N : N - 1, f = Math.max(1, Math.round(p.f)), k = Math.max(0.5, +p.k || 3), reclaim = Math.max(0, Math.round(+p.rc || 0));
+      const key = [ctx.sym, ctx.tfSec, k, f, reclaim, b[0].time, b[closed - 1].time, b[closed - 1].close, closed, D.at].join('|');
       let r = memo.get(key);
-      if (!r) { r = run(b, D.bars, { k, f, kind: ctx.kind, sec: ctx.tfSec, closed }); if (memo.size > 12) memo.delete(memo.keys().next().value); memo.set(key, r); }
+      if (!r) { r = run(b, D.bars, { k, f, reclaim, kind: ctx.kind, sec: ctx.tfSec, closed }); if (memo.size > 12) memo.delete(memo.keys().next().value); memo.set(key, r); }
       const real = r.all.filter(s => s.real).slice(-p.n), since = real.length ? real[0].i : 0;
       const weak = p.weak ? r.all.filter(s => s.d === s.dir && !s.real && s.i >= since).slice(-p.n) : [];
       const w = r.now, dec = FC.detectDec(b), up = w.dir === 1; let msg;

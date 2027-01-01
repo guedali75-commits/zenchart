@@ -276,7 +276,7 @@
         return { msg: 'Analyse en cours…' };
       }
       if (!b.length) return {};
-      const lastT = b[b.length - 1].time + Math.max(0, (ctx.tfSec || 60) - 1), replay = lastT < r.now.t - 60; // jusqu'à la fin de la dernière bougie
+      const fin = b[b.length - 1].time + Math.max(0, (ctx.tfSec || 60) - 1), replay = fin + (ctx.tfSec || 60) < r.now.t - 60, lastT = replay ? fin : Math.max(fin, r.now.t); // marché fermé : la dernière bougie 1H peut manquer, ce n'est pas une relecture
       const times = b.map(x => x.time);
       const barAt = t => { let lo = 0, hi = times.length - 1; if (t < times[0]) return -1; while (hi - lo > 1) { const mI = (lo + hi) >> 1; if (times[mI] <= t) lo = mI; else hi = mI; } return times[hi] <= t ? hi : lo; };
       let list = r.sigs.filter(s => s.t <= lastT);

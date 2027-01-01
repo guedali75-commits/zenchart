@@ -116,14 +116,16 @@
         if (used.some(u => Math.abs(u.y - y) < 12 && x < u.x + u.w && x + w > u.x)) return true;
         for (let i = Math.max(0, Math.floor((x - i0) / g.bs)), m = Math.min(g.bars.length - 1, Math.ceil((x + w - i0) / g.bs)); i <= m; i++) { const q = g.bars[i]; if (g.y(q.high) < y + 2 && g.y(q.low) > y - 11) return true; } return false;
       };
-      const place = (t, xs, top, yl) => { // xs : positions préférées, de la meilleure à la moins bonne
-        const w = c.measureText(t).width, y = top ? yl - 4 : yl + 13, all = xs.concat([g.w - w - 6, g.w * 0.66 - w / 2, g.w * 0.5 - w / 2, g.w * 0.3 - w / 2, 6]).filter(x => x >= 4 && x + w <= g.w);
+      const place = (t, xp, top, yl) => { // à côté du point s'il est visible ; à sa gauche s'il est près du bord droit, où l'indicateur SMC écrit déjà
+        const w = c.measureText(t).width, y = top ? yl - 4 : yl + 13, xs = xp < 0 ? [] : xp + w + 150 > g.w ? [xp - w - 6, xp + 6] : [xp + 6], all = xs.concat([g.w - w - 6, g.w * 0.66 - w / 2, g.w * 0.5 - w / 2, g.w * 0.3 - w / 2, 6]).filter(x => x >= 4 && x + w <= g.w);
         let x = all.find(v => !busyAt(v, y, w)), yy = y; if (x == null) { x = all.length ? all[0] : 6; while (used.some(u => Math.abs(u.y - yy) < 12 && x < u.x + u.w && x + w > u.x)) yy += top ? -12 : 12; }
         used.push({ x, y: yy, w }); c.textBaseline = 'alphabetic'; c.fillText(t, x, yy);
       };
       c.font = '11px Inter,sans-serif'; c.textAlign = 'left'; c.lineWidth = 1;
+      const seen = {};
       for (const q of r.list) {
         const z = q.z, sup = z.role === 1, col = sup ? cols.sup : cols.res, x0 = Math.max(-2, g.x(q.t)), y0 = g.y(z.h), y1 = g.y(z.l); if (x0 > g.w || y1 < -20 || y0 > g.h + 20) continue;
+        if (y1 > 0 && y0 < g.h) seen[z.role] = true;
         const h = Math.max(2, y1 - y0);
         if (op > 0) { c.fillStyle = FC.hexA(col, q.tf || q.plus ? op * 1.5 : op); c.fillRect(x0, y0, g.w - x0, h); }
         // trait plein du côté du point ; pointillé si la zone a changé de rôle
@@ -131,12 +133,18 @@
         c.fillStyle = col; for (const s of q.pts) { const x = g.x(s.t); if (x < 0 || x > g.w) continue; c.beginPath(); c.arc(x, g.y(s.p), 2.5, 0, 7); c.fill(); }
         if (!p.lab) continue;
         const ex = z.flips % 2 ? (sup ? ' (ancienne résistance)' : ' (ancien support)') : '', t = `${sup ? 'Support' : 'Résistance'}${q.tf ? ' ' + q.tf : q.plus ? ' + ' + q.plus : ''} ${g.fmt(z.typ === 1 ? z.h : z.l)}${ex}`;
-        place(t, x0 >= 0 ? [x0 + 6] : [], z.typ === 1, z.typ === 1 ? y0 : y1);
+        place(t, x0 >= 0 ? x0 : -1, z.typ === 1, z.typ === 1 ? y0 : y1);
+      }
+      // aucune zone visible d'un côté : une flèche dit où se trouve la plus proche
+      if (p.lab) for (const role of [-1, 1]) {
+        if (seen[role]) continue; const off = r.list.filter(q => q.z.role === role && (role === -1 ? g.y(q.z.l) < 0 : g.y(q.z.h) > g.h)).sort((a, b) => role === -1 ? a.z.l - b.z.l : b.z.h - a.z.h)[0]; if (!off) continue;
+        const t = `${role === 1 ? '↓ Support' : '↑ Résistance'}${off.tf ? ' ' + off.tf : ''} ${g.fmt(off.z.typ === 1 ? off.z.h : off.z.l)}`, w = c.measureText(t).width, x = role === 1 ? (g.w - w) / 2 : g.w - w - 8, y = role === 1 ? g.h - 8 : g.w < 500 ? 84 : 16;
+        c.fillStyle = role === 1 ? cols.sup : cols.res; c.textBaseline = 'alphabetic'; c.fillText(t, x, y); used.push({ x, y, w });
       }
       if (r.form) {
         const q = r.form, x0 = g.xi(q.i), y = g.y(q.p); if (x0 > g.w) return;
         c.strokeStyle = 'rgba(135,140,155,0.7)'; c.setLineDash([2, 4]); c.beginPath(); c.moveTo(Math.max(0, x0), y); c.lineTo(g.w, y); c.stroke(); c.setLineDash([]);
-        if (p.lab) { c.fillStyle = '#878c9b'; place(`${q.typ === 1 ? 'Sommet' : 'Creux'} pas encore confirmé ${g.fmt(q.p)}`, [x0 + 6], q.typ === 1, y); }
+        if (p.lab) { c.fillStyle = '#878c9b'; place(`${q.typ === 1 ? 'Sommet' : 'Creux'} pas encore confirmé ${g.fmt(q.p)}`, x0, q.typ === 1, y); }
       }
     }
   };

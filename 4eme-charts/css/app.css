@@ -28,6 +28,7 @@ svg{width:28px;height:28px;flex:none}
 .tb:hover,.tb.on{background:var(--hover)}
 .tb.on{color:var(--acc)}
 .tb svg{width:24px;height:24px}
+.tb.mob{display:none}
 .tb .chev{width:14px;height:14px;margin-left:-4px}
 .tb.sym b{font-weight:600;font-size:14px}
 .tb.sym svg{width:20px;height:20px;color:var(--ink2)}
@@ -124,6 +125,8 @@ svg{width:28px;height:28px;flex:none}
 .wl tr.cur td{background:color-mix(in srgb,var(--acc) 12%,transparent)}
 .wl .s{font-weight:600}
 .wl .s small{display:block;font-weight:400;color:var(--ink2);font-size:11px;max-width:112px;overflow:hidden;text-overflow:ellipsis}
+#scanT{table-layout:fixed}#scanT th:first-child,#scanT td:first-child{width:42%}#scanT td:last-child{white-space:normal;text-align:left;line-height:1.35;font-size:12px}#scanT .s small{max-width:none;white-space:nowrap}
+.errl{margin:4px 0 8px;padding-left:16px;font-size:12px;color:var(--ink2)}.errl li{margin:4px 0;word-break:break-word}.errl small{display:block;color:var(--ink3)}
 .wl .cat td{cursor:default;color:var(--ink2);font-size:11px;font-weight:600;background:var(--pane2);padding:4px 10px}
 .upc{color:var(--up)}.dnc{color:var(--dn)}
 .ol{list-style:none;margin:0;padding:0 0 10px}
@@ -211,6 +214,34 @@ svg{width:28px;height:28px;flex:none}
   #side.closed+#sideRail{display:none}
   .floatbar{top:auto;bottom:10px}
   #btnLayout{display:none}
+  /* confort sur téléphone */
+  #top{height:48px}
+  #topbar{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  #topbar::-webkit-scrollbar{display:none}
+  #topbar .tb{min-width:40px;height:40px;flex:none}
+  #topbar .grow{display:none}
+  .tb.mob{display:grid}
+  #tools{display:none;position:absolute;left:0;top:0;bottom:0;z-index:25;width:50px;box-shadow:var(--shadow)}
+  body.tools-open #tools{display:flex}
+  body.tools-open #btnTools{color:var(--acc);background:var(--hover)}
+  #tools button{width:42px;height:42px}
+  #body{position:relative}
+  .legend{font-size:11px;max-width:calc(100% - 64px)}
+  .legend .t1{font-size:13px}
+  .legend .t1 small{font-size:11px}
+  .legend .acts{display:inline-flex}
+  .legend .acts button{width:30px;height:26px}
+  .legend .legtog button{font-size:11px;color:var(--ink2);background:color-mix(in srgb,var(--pane) 80%,transparent);border:1px solid var(--line);border-radius:12px;padding:2px 10px;min-height:24px}
+  #side{position:fixed;left:0;right:0;top:auto;bottom:0;width:auto;height:min(64dvh,560px);border-left:0;border-top:1px solid var(--line);border-radius:12px 12px 0 0;z-index:30}
+  .side-tabs button{width:44px;height:42px}
+  .wl td{padding:10px 6px 10px 8px}
+  #toasts{left:10px;right:10px;align-items:stretch}
+  .toast{max-width:none}
+  #modal{padding:0;place-items:end stretch}
+  .dlg,.dlg.sm{width:100%;max-height:92dvh;border-radius:12px 12px 0 0}
+  .form input,.form select,.btn{min-height:40px;font-size:15px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 #sgHist td,#sgHist th{padding-left:4px;padding-right:4px}#sgHist td:first-child,#sgHist th:first-child{padding-left:10px}#sgHist td{font-size:12px}#sgHist td:first-child{white-space:normal}
+
+.ntf{display:flex;gap:8px;flex-wrap:wrap}.ntf input{flex:1;min-width:150px;height:36px;padding:0 10px;border-radius:4px;border:1px solid var(--line);background:var(--pane);color:var(--ink);font-size:15px}

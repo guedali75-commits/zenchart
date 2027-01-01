@@ -181,10 +181,14 @@
     fills: [{ a: 'u1', b: 'l1', c: '#4caf50', alpha: 0.07, when: 'fill' }, { a: 'u2', b: 'u1', c: '#808000', alpha: 0.05, when: 'fill' }, { a: 'l1', b: 'l2', c: '#808000', alpha: 0.05, when: 'fill' }],
     volNote: true,
     calc(b, p, ctx) {
+      if ((ctx.tfSec || 0) >= 7 * 86400) return { msg: 'Le VWAP se lit en unité de 1 jour ou moins.' };
+      // en 1J, une remise à zéro chaque jour ne garde qu'une bougie : les lignes se superposent. On passe alors au mois.
+      const anchor = (ctx.tfSec || 0) >= 86400 && p.anchor === 'day' ? 'month' : p.anchor;
       const n = b.length, s = src(b, p.src), v = vols(b, ctx), o = {}; ['v', 'u1', 'l1', 'u2', 'l2', 'u3', 'l3'].forEach(k => o[k] = NaNs(n));
+      if (anchor !== p.anchor) o.msg = 'en 1J, remise à zéro chaque mois';
       let key = null, pv = 0, vv = 0, pv2 = 0; o.breaks = new Set();
       for (let i = 0; i < n; i++) {
-        const k = anchorKey(b[i].time, p.anchor, ctx.kind);
+        const k = anchorKey(b[i].time, anchor, ctx.kind);
         if (k !== key) { if (i) o.breaks.add(i); key = k; pv = 0; vv = 0; pv2 = 0; }
         const w = v[i] || 1e-9; pv += s[i] * w; vv += w; pv2 += s[i] * s[i] * w;
         const m = pv / vv, sd = Math.sqrt(Math.max(0, pv2 / vv - m * m));

@@ -204,7 +204,8 @@
     }
     const every = sigs.concat(sSigs).sort((a, b) => a.t - b.t), kept = every.filter(s => s.pd), weak = every.filter(s => !s.pd);
     // état du jour
-    const now = { d: 0, set: null, stage: 'none', price: m.length ? m[m.length - 1].close : null, t: m.length ? m[m.length - 1].time : 0 };
+    const aD = FC.indMath.atr(D, 14);
+    const now = { d: 0, atrD: D.length ? aD[D.length - 1] : 0, set: null, stage: 'none', price: m.length ? m[m.length - 1].close : null, t: m.length ? m[m.length - 1].time : 0 };
     if (ctxNow) {
       now.d = ctxNow.d; now.set = ctxNow.set;
       if (pos) now.stage = 'used';
@@ -251,7 +252,7 @@
       const old = cache.get(symId);
       if (old && r.live) {
         const known = new Set(old.sigs.map(s => s.id));
-        r.sigs.filter(s => !known.has(s.id)).forEach(s => { FC.toast(`Nouveau signal ${s.d === 1 ? 'd\'achat' : 'de vente'} (${s.src}) sur ${symId} à ${FC.fmtNum(s.e, r.dec)}`, 'alert', 12000); FC.beep(); });
+        r.sigs.filter(s => !known.has(s.id)).forEach(s => { const t = `Nouveau signal ${s.d === 1 ? 'd\'achat' : 'de vente'} (${s.src}) sur ${symId} à ${FC.fmtNum(s.e, r.dec)}`; FC.toast(t, 'alert', 12000); FC.beep(); FC.notify && FC.notify('4eme Charts · ' + symId, `${t}. Stop ${FC.fmtNum(s.sl, r.dec)}, objectif ${FC.fmtNum(s.tp, r.dec)}.`); });
       }
       cache.set(symId, r);
       return r;

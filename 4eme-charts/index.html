@@ -5,9 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>4eme Charts</title>
 <meta name="claude:search" content="4eme Charts est une plateforme de graphiques boursiers en français, proche de TradingView : bougies, unités de temps de 1 minute au mois, outils de dessin, liste de surveillance et indicateurs pros comme le VWAP, le TPO, le Supertrend et le profil de volume. On y analyse l'or, le forex, les indices et les indices synthétiques sur un thème sombre ou clair, avec relecture des bougies, alertes et signaux d'achat et de vente issus d'une analyse fractale.">
+<meta name="theme-color" content="#131722">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/app.css?v=1db0c962">
+<link rel="stylesheet" href="css/app.css?v=d5c4cd23">
 </head>
 <body>
 <div id="boot">4eme Charts se prépare…</div>
@@ -72,6 +76,7 @@
   <header id="top">
     <div class="brand" title="4eme Charts"><span class="logo">4</span><span class="brand-t">eme Charts</span></div>
     <div class="bar" id="topbar">
+      <button class="tb mob" id="btnTools" title="Outils de dessin"><svg><use href="#i-trend"/></svg></button>
       <button class="tb sym" id="btnSymbol" title="Rechercher un marché"><svg><use href="#i-search"/></svg><b id="symLabel">XAUUSD</b></button>
       <span class="sep"></span>
       <div class="tfs" id="tfs"></div>
@@ -92,7 +97,6 @@
       <button class="tb" id="btnSettings" title="Paramètres du graphique"><svg><use href="#i-gear"/></svg></button>
       <button class="tb" id="btnShot" title="Capture du graphique"><svg><use href="#i-cam"/></svg></button>
       <button class="tb" id="btnFull" title="Plein écran"><svg><use href="#i-full"/></svg></button>
-      <claude-share></claude-share>
     </div>
   </header>
 
@@ -127,13 +131,13 @@
 <input type="file" id="csvInput" accept=".csv,.txt,text/csv" hidden>
 
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@5.2.1/dist/lightweight-charts.standalone.production.js"></script>
-<script src="js/util.js?v=9c664469"></script>
-<script src="js/data.js?v=31f198c8"></script>
-<script src="js/ind.js?v=b7662ef0"></script>
-<script src="js/signals.js?v=25c48eb0"></script>
-<script src="js/smc.js?v=132b83ce"></script>
-<script src="js/draw.js?v=b80e2230"></script>
-<script src="js/view.js?v=58d115ad"></script>
-<script src="js/app.js?v=a4ee2aec"></script>
+<script src="js/util.js?v=8a99a0e8"></script>
+<script src="js/data.js?v=0b8f5244"></script>
+<script src="js/ind.js?v=738d6cca"></script>
+<script src="js/signals.js?v=1e6e2b58"></script>
+<script src="js/smc.js?v=358b75b0"></script>
+<script src="js/draw.js?v=1be8f3d8"></script>
+<script src="js/view.js?v=5d1204c7"></script>
+<script src="js/app.js?v=31e3708c"></script>
 </body>
 </html>

@@ -16,7 +16,7 @@
       this.tool = FC.toolById('cross'); this.magnet = store.get('magnet', false); this.lockAll = false; this.hideAll = false;
       this.layout = store.get('layout', null) || { mode: '1', views: [{ sym: 'XAUUSD', tf: '15', type: 'candles', inds: [{ id: 'volume' }, { id: 'signals' }] }] };
       if (!store.get('sigAdded', false)) { const v0 = this.layout.views[0]; v0.inds = v0.inds || []; if (!v0.inds.some(i => i.id === 'signals')) v0.inds.push({ id: 'signals' }); store.set('sigAdded', true); }
-      this.views = []; this.side = store.get('side', innerWidth > 900 ? 'watch' : null);
+      this.views = []; this.side = store.get('side', innerWidth > 900 ? 'watch' : null); this.legColl = store.get('legColl', true);
       this.quotes = new Map(); this.qsubs = null;
     }
     init() {
@@ -32,6 +32,25 @@
       setInterval(() => this.refreshSignals(), 10000);
       $('#boot').remove(); $('#app').hidden = false;
       setTimeout(() => this.views.forEach(v => { try { v.chart.resize(v.box.clientWidth, v.box.clientHeight); } catch (e) { } }), 50);
+      this.initPWA();
+    }
+    // ---------- application installable, notifications ----------
+    initPWA() {
+      this.installEvt = null; this.ntfyTopic = store.get('ntfy', '');
+      addEventListener('beforeinstallprompt', e => { e.preventDefault(); this.installEvt = e; if (this.side === 'info') this.renderSide(); });
+      addEventListener('appinstalled', () => { this.installEvt = null; FC.toast('4eme Charts est installée sur ton écran d\'accueil'); if (this.side === 'info') this.renderSide(); });
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(e => FC.logErr('installation hors ligne : ' + e.message));
+    }
+    get standalone() { return matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; }
+    async ntfyTest(name) {
+      name = String(name || '').trim();
+      if (!/^[A-Za-z0-9_-]{6,64}$/.test(name)) return FC.toast('Nom de canal : 6 à 64 lettres, chiffres ou tirets, sans espace', 'warn');
+      this.ntfyTopic = name; store.set('ntfy', name);
+      try {
+        const r = await fetch('https://ntfy.sh/' + this.ntfyTopic, { method: 'POST', body: 'Test de 4eme Charts : si tu lis ceci, les alertes arrivent bien sur ton téléphone.', headers: { Title: '4eme Charts : test', Tags: 'white_check_mark' } });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        FC.toast('Test envoyé : il doit arriver dans l\'application ntfy');
+      } catch (e) { FC.logErr('ntfy : ' + e.message); FC.toast('Le test n\'est pas parti : ' + e.message, 'warn'); }
     }
     colors() {
       const s = this.settings, L = s.theme === 'light';
@@ -90,6 +109,7 @@
       $('#btnLayout').onclick = e => FC.menu(e.currentTarget, LAYOUTS.map(l => ({ label: l[1], k: l[0], on: l[0] === this.layout.mode })), it => { this.saveLayout(); this.layout.mode = it.k; store.set('layout', this.layout); this.renderViews(); });
       $('#btnSettings').onclick = () => this.openSettings();
       $('#btnShot').onclick = () => this.shot();
+      $('#btnTools').onclick = () => document.body.classList.toggle('tools-open');
       $('#btnFull').onclick = () => { try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => FC.toast('Le plein écran n\'est pas permis ici')); } catch (e) { FC.toast('Le plein écran n\'est pas permis ici'); } };
       $('#btnSide').onclick = () => { this.side = this.side ? null : 'watch'; this.renderSideState(); };
       $('#modePill').onclick = () => { this.side = 'info'; this.renderSideState(); };
@@ -108,7 +128,7 @@
     // ---------- outils de dessin ----------
     renderTools() {
       $('#tools').innerHTML = FC.TOOLS.map(t => t.sep ? '<span class="tsep"></span>' : `<button data-t="${t.id}" title="${esc(t.name)}${t.key ? ' (Alt+' + t.key.toUpperCase() + ')' : ''}">${icon(t.icon)}</button>`).join('');
-      $('#tools').onclick = e => { const b = e.target.closest('button'); if (b) this.setTool(b.dataset.t); };
+      $('#tools').onclick = e => { const b = e.target.closest('button'); if (!b) return; this.setTool(b.dataset.t); const t = FC.toolById(b.dataset.t); if (innerWidth < 760 && t && !t.toggle) document.body.classList.remove('tools-open'); };
       this.syncTools();
     }
     syncTools() {
@@ -411,10 +431,12 @@
       if (n.d) {
         // structure 1H
         const sOpen = open.some(s => s.src !== 'Fibo'), up = n.d === 1;
+        // distance du niveau attendu : un niveau loin du prix veut dire que la structure 1H n'a pas encore changé après un gros mouvement
+        const far = (p, k) => { if (n.price == null || !n.price) return ''; const pc = Math.abs(p - n.price) / n.price * 100; const t = ` (à ${pc.toFixed(1).replace('.', ',')} % du prix)`; const days = n.atrD ? Math.abs(p - n.price) / n.atrD : 0; if (days < 1.5) return t; const pt = up ? 'sommet' : 'creux'; return `${t}. C'est loin, environ ${days.toFixed(1).replace('.', ',')} fois le mouvement moyen d'une journée : c'est ${k === 'BOS' ? `le dernier ${pt} 1H validé` : `le ${up ? 'sommet' : 'creux'} 1H protégé`}, et le mouvement actuel ne l'a pas encore remplacé. Un signal 1H ne viendra donc pas tout de suite`; };
         let a = '';
         if (sOpen) a = '<p>Un signal 1H est déjà en cours : j\'attends qu\'il se termine.</p>';
         else if (!S.T) a = '<p>Pas encore de structure 1H claire.</p>';
-        else if (S.next) a = `<p>${S.pd ? `1. ${S.pd.k} pris à ${f(S.pd.p)} (${esc(FC.fmtTime(S.pd.t, this.settings.tz))}) : c'est fait.` : `1. Le prix doit d'abord prendre le ${bs} à ${f(S.level)}.`}</p><p>2. ${S.next.k} : une bougie 1H doit clôturer ${up ? 'au-dessus de' : 'sous'} ${f(S.next.p)}.</p>`;
+        else if (S.next) a = `<p>${S.pd ? `1. ${S.pd.k} pris à ${f(S.pd.p)} (${esc(FC.fmtTime(S.pd.t, this.settings.tz))}) : c'est fait.` : `1. Le prix doit d'abord prendre le ${bs} à ${f(S.level)}.`}</p><p>2. ${S.next.k} : une bougie 1H doit clôturer ${up ? 'au-dessus de' : 'sous'} ${f(S.next.p)}${far(S.next.p, S.next.k)}.</p>`;
         else a = `<p>${S.pd ? `${S.pd.k} déjà pris à ${f(S.pd.p)}. ` : ''}La structure 1H va dans le sens du Daily. J'attends un repli qui prend la liquidité${S.idm != null ? ` à ${f(S.idm)}` : ''} pour connaître le prochain BOS.</p>`;
         // Fibo
         const L = n.levels; let b = '';
@@ -448,6 +470,7 @@
         <p>Fibo : PDL ou PDH pris dans les 24 h de marché, impulsion H1, repli 50 à 88,6 %, changement de caractère M15. Stop 88,6 %, objectif 127,2 %, sortie au bout de 5 jours.</p>
         <p>Contrôle sur l'or de 2021 à déc. 2026, après frais : 116 signaux, 53 % gagnants, +0,51 R en moyenne, 6 pertes de suite au pire. Les 136 signaux écartés font +0,02 R. Des entrées au hasard dans le sens du Daily font +0,22 R.</p>
         <p>Attention : j'ai choisi ce filtre en regardant ces mêmes données, donc attends-toi à moins bien en vrai. L'écart avec le hasard est net en 2021-2023, plus faible en 2024-2026.</p>
+        <p>J'ai aussi testé 12 filtres de plus (Weekly ou H4 dans le sens, VWAP du jour, Supertrend H1, heures de Londres et New York, taille du stop, achats seuls…). Aucun n'améliore à la fois 2021-2023 et 2024-2026, donc je n'en ajoute aucun.</p>
         <p>Aucun signal n'est garanti. La méthode n'a été testée que sur l'or. Teste-la sur un compte démo avant d'y mettre de l'argent.</p>
         <p>${r.source === 'Historique' ? 'Données : historique de l\'or jusqu\'au 3 déc. 2026.' : `Données : ${esc(r.source)}, relues à chaque clôture de bougie M15, et au moins toutes les 5 minutes.`}</p></div>`;
       $('#sgShow', body).onclick = () => { const i = v.inds.find(x => x.id === 'signals'); if (i) v.removeInd(i.uid); else v.addInd('signals'); this.renderSide(); };
@@ -498,7 +521,17 @@
     renderInfo(body) {
       const net = FC.data.net;
       const live = net.deriv || net.binance;
+      const errs = FC.errs.slice(-12).reverse(), tz = this.settings.tz, perm = typeof Notification === 'undefined' ? 'none' : Notification.permission;
+      const inst = this.standalone ? '<p>4eme Charts est installée : tu l\'ouvres depuis son icône.</p>' : this.installEvt ? '<p><button class="btn pri" id="inInstall">Installer 4eme Charts</button></p><p>L\'icône arrive sur ton écran d\'accueil, et l\'application s\'ouvre en plein écran.</p>' : '<p>Dans Chrome, touche le menu ⋮ en haut à droite, puis « Installer l\'application » ou « Ajouter à l\'écran d\'accueil ».</p>';
+      const topic = this.ntfyTopic;
       body.innerHTML = `<div class="info">
+        <h4>Installer sur ton téléphone</h4>${inst}
+        <h4>Alertes sur le téléphone</h4>
+        <p>1. Installe l'application <b>ntfy</b> depuis le Play Store, touche <b>+</b> et abonne-toi à un canal au nom difficile à deviner.</p>
+        <p>2. Écris le même nom ici. Il reste sur cet appareil.</p>
+        <p class="ntf"><input id="inTopic" type="text" placeholder="nom du canal" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(topic || '')}"><button class="btn" id="inNtfy">Envoyer un test</button></p>
+        <p>3. Ajoute ce nom dans le secret <b>NTFY_TOPIC</b> de ton dépôt GitHub (voir LISEZMOI). Les signaux et leurs résultats arrivent alors même application fermée.</p>
+        <p>${perm === 'granted' ? 'Les notifications de cette page sont permises : quand 4eme Charts est ouverte en arrière-plan, un nouveau signal s\'affiche aussi en notification.' : perm === 'denied' ? 'Les notifications de cette page sont bloquées dans les réglages du navigateur.' : perm === 'none' ? '' : '<button class="btn" id="inNotif">Permettre les notifications de cette page</button>'}</p>
         <h4>D'où viennent les prix</h4>
         <p><b>Or, argent, forex, indices US et synthétiques :</b> Deriv, en direct. <b>Crypto :</b> Binance, en direct.</p>
         <p><b>Ici :</b> ${live ? 'les prix en direct arrivent bien.' : 'la connexion au direct ne passe pas. Vérifie ton internet puis recharge la page.'}</p>
@@ -510,8 +543,15 @@
         <p>Touche un outil, puis touche le graphique pour poser chaque point, ou fais glisser ton doigt. Touche un dessin pour le choisir, puis déplace-le ou ses poignées.</p>
         <h4>Ce qui reste sur cet appareil</h4>
         <p>Tes dessins, alertes, indicateurs et réglages sont gardés dans ce navigateur, sur cet appareil.</p>
+        <h4>Journal des erreurs</h4>
+        ${errs.length ? `<ul class="errl">${errs.map(e => `<li><small>${esc(FC.fmtTime(e.t / 1000, tz))}${e.n > 1 ? ' · ' + e.n + ' fois' : ''}</small>${esc(e.msg)}</li>`).join('')}</ul><p><button class="btn" id="inCopy">Copier le journal</button></p>` : '<p>Aucune erreur depuis l\'ouverture de la page.</p>'}
         <p style="margin-top:14px">Graphiques : <a href="https://www.tradingview.com/lightweight-charts/" style="color:var(--acc)">TradingView Lightweight Charts</a>, sous licence Apache 2.0.</p>
       </div>`;
+      const on = (id, f) => { const b = $('#' + id, body); if (b) b.onclick = f; };
+      on('inInstall', async () => { const e = this.installEvt; if (!e) return; e.prompt(); try { await e.userChoice; } catch (er) { } this.installEvt = null; this.renderSide(); });
+      on('inNtfy', () => this.ntfyTest($('#inTopic', body).value));
+      on('inNotif', async () => { try { await Notification.requestPermission(); } catch (e) { } this.renderSide(); });
+      on('inCopy', () => { const t = FC.errs.map(e => `${new Date(e.t).toISOString()} ${e.n > 1 ? '(' + e.n + ' fois) ' : ''}${e.msg}`).join('\n'); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => FC.toast('Journal copié')).catch(() => FC.toast('Copie impossible ici', 'warn')); });
     }
 
     // ---------- réglages ----------

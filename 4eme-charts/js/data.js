@@ -63,7 +63,7 @@
         let ws, settled = false;
         const fail = err => {
           if (settled) return; settled = true; clearTimeout(to); this.opening = null;
-          if (this.ws === ws) this.ws = null; rej(err);
+          if (this.ws === ws) this.ws = null; FC.logErr && FC.logErr(`Deriv : pas de connexion à ${this.url.replace(/^wss:\/\//, '').replace(/[/?].*$/, '')} (${err && err.message || 'refusée'})`); rej(err);
         };
         const to = setTimeout(() => { fail(new Error('délai dépassé')); try { ws && ws.close(); } catch (e) { } }, 8000);
         try { ws = new WebSocket(this.url); } catch (e) { fail(e); return; }
@@ -153,7 +153,7 @@
         return a.map(k => ({ time: Math.floor(k[0] / 1000), open: +k[1], high: +k[2], low: +k[3], close: +k[4], volume: +k[5] }));
       } catch (e) { lastErr = e; }
     }
-    setNet('binance', false); throw lastErr || new Error('Binance indisponible');
+    setNet('binance', false); FC.logErr && FC.logErr('Binance : ' + (lastErr && lastErr.message || 'indisponible')); throw lastErr || new Error('Binance indisponible');
   }
   function binStream(sym, tfId, cb) {
     let ws, dead = false, tries = 0;

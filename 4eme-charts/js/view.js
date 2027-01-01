@@ -539,7 +539,13 @@
         return `<div class="row ${inst.vis ? '' : 'off'}" data-uid="${inst.uid}"><span class="nm">${esc(def.short)}${args ? ' ' + esc(args) : ''}</span>${vals}${msg}
           <span class="acts"><button data-a="eye" title="${inst.vis ? 'Masquer' : 'Afficher'}">${icon(inst.vis ? 'eye' : 'eyeoff')}</button><button data-a="gear" title="Paramètres">${icon('gear')}</button><button data-a="del" title="Retirer">${icon('close')}</button></span>${extra || ''}</div>`;
       };
-      this.inds.filter(q => !FC.IND[q.id].pane).forEach(q => h += row(q));
+      const ov = this.inds.filter(q => !FC.IND[q.id].pane);
+      // sur téléphone, les lignes des indicateurs se replient pour laisser le graphique visible
+      if (ov.length && innerWidth < 760) {
+        const coll = this.app.legColl;
+        h += `<div class="row legtog"><button data-a="legtog">${coll ? `${ov.length} indicateur${ov.length > 1 ? 's' : ''} ▾` : 'Replier ▴'}</button></div>`;
+        if (!coll) ov.forEach(q => h += row(q));
+      } else ov.forEach(q => h += row(q));
       this.leg.innerHTML = h;
       // légendes des panneaux du bas
       let ph = '';
@@ -557,7 +563,9 @@
 
     bindUI() {
       const onLeg = ev => {
-        const b = ev.target.closest('[data-a]'), r = ev.target.closest('[data-uid]'); if (!b || !r) return;
+        const b = ev.target.closest('[data-a]');
+        if (b && b.dataset.a === 'legtog') { ev.stopPropagation(); this.app.legColl = !this.app.legColl; FC.store.set('legColl', this.app.legColl); this.app.views.forEach(v => v.renderLegend()); return; }
+        const r = ev.target.closest('[data-uid]'); if (!b || !r) return;
         ev.stopPropagation(); const uid = r.dataset.uid;
         if (b.dataset.a === 'eye') this.toggleInd(uid);
         if (b.dataset.a === 'del') this.removeInd(uid);

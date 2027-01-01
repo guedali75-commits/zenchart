@@ -1,0 +1,41 @@
+name: Signaux 4eme Charts
+# Envoie les nouveaux signaux de 4eme Charts et leurs résultats sur le téléphone (application ntfy).
+# Le canal est dans le secret NTFY_TOPIC du dépôt (Settings > Secrets and variables > Actions), jamais dans un fichier.
+# GitHub lance les tâches planifiées avec du retard : une seule exécution reste donc active près de 6 h
+# et analyse les marchés toutes les 15 minutes (3 min après chaque clôture M15).
+on:
+  schedule:
+    - cron: '37 */2 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: signaux-4eme-charts
+  cancel-in-progress: false
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Analyse toutes les 15 minutes
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          SITE: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/4eme-charts/
+        run: |
+          if [ -z "$NTFY_TOPIC" ]; then echo "::warning::Ajoute le secret NTFY_TOPIC pour recevoir les alertes"; exit 0; fi
+          git config user.name "4eme-charts-bot"
+          git config user.email "4eme-charts-bot@users.noreply.github.com"
+          end=$(( $(date +%s) + 340*60 ))
+          while [ $(date +%s) -lt $end ]; do
+            git pull -q --rebase origin "${GITHUB_REF_NAME}" || true
+            timeout 12m node 4eme-charts/engine/scan.mjs || echo "analyse en échec, nouvel essai au prochain quart d'heure"
+            git add 4eme-charts/data/4eme-signaux.json 2>/dev/null || true
+            git diff --cached --quiet || (git commit -qm "4eme Charts : signaux envoyés" && (git push -q || (git pull -q --rebase origin "${GITHUB_REF_NAME}" && git push -q)))
+            now=$(date +%s); next=$(( (now/900 + 1)*900 + 180 ))
+            [ $next -ge $end ] && break
+            sleep $(( next - now ))
+          done

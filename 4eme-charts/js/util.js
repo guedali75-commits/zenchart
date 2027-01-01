@@ -180,5 +180,26 @@ window.FC = window.FC || {};
     $$('button', mn).forEach(b => b.onclick = () => { close(); onPick(items[+b.dataset.i]); });
   }
 
+  // journal des erreurs : visible dans l'onglet Données et aide, pour savoir ce qui coince sans ouvrir la console
+  const errs = [];
+  function logErr(msg) {
+    msg = String(msg || '').slice(0, 300); if (!msg) return;
+    const last = errs[errs.length - 1]; if (last && last.msg === msg) { last.n++; last.t = Date.now(); return; }
+    errs.push({ t: Date.now(), msg, n: 1 }); if (errs.length > 40) errs.shift();
+  }
+  if (typeof addEventListener === 'function') {
+    addEventListener('error', e => logErr(`${e.message || 'erreur'}${e.filename ? ' (' + String(e.filename).split('/').pop().replace(/\?.*$/, '') + ':' + e.lineno + ')' : ''}`));
+    addEventListener('unhandledrejection', e => logErr('promesse rejetée : ' + (e.reason && e.reason.message || e.reason)));
+  }
+  // notification du système (téléphone ou ordinateur) quand la page est en arrière-plan
+  async function notify(title, body) {
+    try {
+      if (typeof Notification === 'undefined' || Notification.permission !== 'granted' || !document.hidden) return;
+      const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
+      const o = { body, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: title };
+      if (reg) reg.showNotification(title, o); else new Notification(title, o);
+    } catch (e) { logErr('notification : ' + e.message); }
+  }
+  Object.assign(FC, { errs, logErr, notify });
   Object.assign(FC, { $, $$, esc, icon, uid, clamp, store, TFS, tfById, aggregate, bucketOf, tzOffset, localSec, dayKey, weekKey, monthKey, fmtTime, fmtDur, fmtNum, fmtVol, detectDec, hexA, toast, beep, modal, ask, menu, pad, MOIS });
 })(window.FC);

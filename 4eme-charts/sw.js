@@ -2,7 +2,7 @@
    Ne touche qu'à ses propres copies (préfixe 4eme-charts-). */
 const C = '4eme-charts-v2';
 const LWC = 'https://cdn.jsdelivr.net/npm/lightweight-charts@';
-const SHELL = ['./', 'css/app.css', 'js/util.js', 'js/data.js', 'js/ind.js', 'js/signals.js', 'js/smc.js', 'js/draw.js', 'js/view.js', 'js/app.js', 'manifest.webmanifest', 'icons/icon-192.png', LWC + '5.2.1/dist/lightweight-charts.standalone.production.js'];
+const SHELL = ['./', 'css/app.css', 'js/util.js', 'js/data.js', 'js/ind.js', 'js/signals.js', 'js/smc.js', 'js/sr.js', 'js/draw.js', 'js/view.js', 'js/app.js', 'manifest.webmanifest', 'icons/icon-192.png', LWC + '5.2.1/dist/lightweight-charts.standalone.production.js'];
 // une seule copie par fichier : la plus récente, quel que soit son « ?v= »
 const key = url => { const u = new URL(url, self.registration.scope); u.search = ''; u.hash = ''; return u.href.replace(/index\.html$/, ''); };
 const keep = async (url, res) => (await caches.open(C)).put(key(url), res);

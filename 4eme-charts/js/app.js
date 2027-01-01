@@ -6,7 +6,7 @@
   const PALETTE = ['#2962ff', '#00bcd4', '#089981', '#4caf50', '#cddc39', '#ffeb3b', '#ff9800', '#f23645', '#e91e63', '#9c27b0', '#673ab7', '#787b86', '#ffffff', '#b2b5be', '#131722', '#795548', '#80deea', '#ffcdd2'];
   const TZS = [['Africa/Lubumbashi', 'Lubumbashi (UTC+2)'], ['Africa/Kinshasa', 'Kinshasa (UTC+1)'], ['UTC', 'UTC'], ['Europe/London', 'Londres'], ['Europe/Paris', 'Paris'], ['America/New_York', 'New York'], ['Asia/Tokyo', 'Tokyo']];
   const LAYOUTS = [['1', 'Un graphique', 1], ['2h', 'Deux côte à côte', 2], ['2v', 'Deux l\'un sous l\'autre', 2], ['4', 'Quatre graphiques', 4]];
-  const PRO = ['smc', 'signals', 'vwap', 'tpo', 'supertrend', 'vrvp', 'svp', 'pdhl', 'sessions'];
+  const PRO = ['smc', 'sr', 'signals', 'vwap', 'tpo', 'supertrend', 'vrvp', 'svp', 'pdhl', 'sessions'];
 
   class App {
     constructor() {

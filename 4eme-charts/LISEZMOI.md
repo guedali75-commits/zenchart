@@ -34,6 +34,18 @@ La tâche analyse les 34 marchés toutes les 15 minutes et t'envoie chaque nouve
 
 Le nom du canal ntfy est comme un mot de passe : toute personne qui le connaît peut lire tes alertes et t'en envoyer de fausses. Ne l'écris dans aucun fichier du dépôt, car il est public. Pour le changer, modifie le secret et abonne-toi au nouveau nom dans ntfy.
 
+## Supports et résistances majeurs
+
+Indicateur « S/R » (catégorie Niveaux). Il ne garde que les grands points hauts et bas : le prix doit être venu de loin et reparti loin, au moins 8 fois l'ATR jusqu'à 1H, 6 fois en 4H, 5 fois en 1J. Les petits points de la structure interne sont ignorés.
+
+- Une zone va de la mèche au corps de la bougie du point. Deux grands points au même endroit font une seule zone.
+- Cassée nettement en clôture, elle change de rôle et passe en pointillé : « ancienne résistance », « ancien support ».
+- Traversée 3 fois sans nouveau grand point, elle disparaît.
+- Sous 1H, les zones 4H s'ajoutent ; en 1H et 4H, celles du 1J.
+- En gris : le dernier sommet ou creux, tant que le prix n'est pas reparti assez loin pour le confirmer.
+
+C'est une carte des niveaux, pas un signal. Sur l'or de 2021 à décembre 2026, le prix rebondit sur ces zones aussi souvent que sur des niveaux pris au hasard (M15 : 49 % contre 50 %, 1H : 49 % contre 48 %, 4H : 44 % contre 47 %). Attends toujours une confirmation.
+
 ## Installer l'application sur Android
 
 Ouvre le site dans Chrome, puis touche le menu ⋮ et « Installer l'application » (ou le bouton « Installer 4eme Charts » dans l'onglet « Données et aide » quand Chrome le propose).
